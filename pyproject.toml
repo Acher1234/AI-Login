@@ -1,26 +1,35 @@
 [project]
 name = "ai-login"
 version = "0.1.0"
-description = "OAuth sign-in relay for AI agents (multi-provider, FastAPI)"
+description = "AI-Login FastAPI application"
 authors = [
     { name = "acher", email = "acherklein0@gmail.com" }
 ]
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.168.4",
-    "httpx>=0.29.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.46.2",
+    "opentelemetry-instrumentation-fastapi>=0.67b2",
+    "opentelemetry-instrumentation-logging>=0.67b2",
+    "opentelemetry-sdk>=1.46.2",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
     "uvicorn[standard]>=0.58.0",
 ]
 
 [project.scripts]
-ai-login = "ai_login:main"
+ai-login = "ai_login.main:run"
 
 [build-system]
 requires = ["uv_build>=0.14.0,<0.15.0"]
 build-backend = "uv_build"
 
+[tool.uv.build-backend]
+namespace = true  # no __init__.py files
+
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",

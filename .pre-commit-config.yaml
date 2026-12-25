@@ -24,6 +24,12 @@ repos:
         language: system
         types: [python]
         pass_filenames: false
+      - id: pytest
+        name: pytest
+        entry: uv run --frozen pytest -q
+        language: system
+        files: (\.py|^pyproject\.toml|^uv\.lock)$
+        pass_filenames: false
 
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.1
