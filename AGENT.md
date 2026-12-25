@@ -2,6 +2,8 @@
 
 FastAPI application, Python 3.12+, managed with `uv`.
 
+Current state, route contracts and pitfalls: [docs/AI/README.md](docs/AI/README.md). Goal and milestones: [PLAN.md](PLAN.md).
+
 ## Structure
 
 ```
@@ -41,7 +43,8 @@ tests/
   with `AI_LOGIN_`; add each new one to `.env.example`.
 - Log only through `log = Log.get_logger(__name__)` (`from ai_login.telemetry.logger import Log`). Never import
   `logging` outside `telemetry/`. No `print`. Import `opentelemetry` only inside `telemetry/`. Never log secrets or tokens.
-- New route: create `api/v1/<name>.py` with a `router`, then include it in `api/v1/router.py`. Add a test.
+- New route: create `api/v1/<name>.py` with a `router`, then include it in `api/v1/router.py`. Add a test
+  and its docs (`docs/Human/05-routes/`, `docs/AI/routes.md`).
 - New API version: create `api/v2/` with its own `router.py` (prefix `/api/v2`), then include it in `main.py`.
   Breaking changes go in a new version, never in an existing one.
 - Tests: group them in classes (`TestHealth`) and use the `client` fixture. Shared fixtures go in
