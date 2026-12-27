@@ -1,16 +1,17 @@
 # 5. Routes
 
-API routes start with `/api/v1`. Each has its own page.
+API routes start with `/api/v1`, except the Google ones: their address is registered with Google, so it must not change
+with the version. Each route has its own page.
 
 | # | Route | Used by | Purpose | Status |
 |---|---|---|---|---|
 | 1 | [`GET /api/v1/health`](01-health.md) | monitoring | Check that the server is up | Available |
-| 2 | [`POST /api/v1/{provider}/sessions`](02-create-session.md) | agent | Start a sign-in | Planned |
-| 3 | [`WS /api/v1/sessions/{id}/ws`](03-wait-session.md) | agent | Wait for the credentials | Planned |
-| 4 | [`GET /api/v1/{provider}/callback`](04-callback.md) | user's browser | Receive the provider's answer | Planned |
+| 2 | [`GET /api/google/get_google_callback`](02-google-callback-url.md) | administrator | Get the address to register with Google | Available |
+| 3 | [`WS /api/v1/create_new_connection`](03-create-connection.md) | agent | Start a sign-in and receive the credentials | Available |
+| 4 | [`GET /api/google/callback`](04-google-callback.md) | user's browser | Receive Google's answer | Available |
 | 5 | [`POST /api/v1/{provider}/refresh`](05-refresh.md) | agent | Renew access (enterprise only) | Planned |
 
-Routes 2 to 5 follow the order of a sign-in. **A planned route returns `404` today**, and its details may change.
+**A planned route returns `404` today**, and its details may change.
 
 FastAPI also serves `/docs` and `/redoc` (interactive API docs) and `/openapi.json` (the API description).
 

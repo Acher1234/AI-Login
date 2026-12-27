@@ -11,12 +11,20 @@ src/ai_login/
   main.py        app factory and `ai-login` entry point
   config.py      Settings (pydantic-settings)
   api/           HTTP routes, one folder per version
+    google.py    Google routes, not versioned: the callback URL is registered with Google
+    pages.py     HTML page shown to the user after sign-in
+    dependencies.py  gives the services to the routes
     v1/
       router.py  groups the v1 routes under /api/v1
       health.py
+      connection.py  sign-in WebSocket
   service/       business logic
-  dal/           database access
+    sign_in.py   sign-in rules, for both modes
+    errors.py    AppError and its subclasses
+    providers/   one module per OAuth provider
+  dal/           data access: pending sign-ins, in memory
   models/
+    domain/      data shared by the layers
     requests/    request bodies
     responses/   response bodies
   telemetry/     all OpenTelemetry / OTLP code

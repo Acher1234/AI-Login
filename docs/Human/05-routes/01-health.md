@@ -28,4 +28,4 @@ It only shows that the server answers. It does not check any other system, such 
 
 `api/v1/health.py` -> `service/health.py` -> `models/responses/health.py`, tested in `tests/test_health.py`.
 
-Previous: [Routes](00-overview.md) | Next: [Create a session](02-create-session.md)
+Previous: [Routes](00-overview.md) | Next: [Google callback address](02-google-callback-url.md)

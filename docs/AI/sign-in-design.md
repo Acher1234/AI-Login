@@ -1,64 +1,53 @@
-# Sign-in: target design
+# Sign-in: design
 
-**Planned, nothing here is implemented.** HTTP contracts are in [routes.md](routes.md).
+Implemented for Google, except refresh. HTTP and WebSocket contracts are in [routes.md](routes.md).
 
 ## Flow
 
-1. Agent `POST`s a session. Server creates it (`state` = session id, PKCE verifier, `ws_token`) and returns `auth_url`.
-2. Agent opens the WebSocket and waits; it sends `auth_url` to the user.
-3. User consents; the provider redirects the browser to the callback with `code` and `state`.
-4. Server exchanges `code` + verifier for tokens, builds the credentials and wakes the WebSocket.
-5. Server sends one message and deletes the session.
+1. Agent opens the WebSocket and gets a connection `id`. In relay mode it sends its client and scopes.
+2. `SignInService.start` stores a `SignInSession` (`id` = OAuth `state`, client, scopes, PKCE verifier) and returns the link.
+3. The route waits for the result and watches the socket at the same time.
+4. Google redirects the browser to the callback. `SignInService.complete` claims the session, exchanges the code and
+   finishes the session, which wakes the socket.
+5. The route sends the credentials. Whatever happened, it drops the session.
 
 ## Modes, one per server (`AI_LOGIN_MODE`)
 
-| Mode | Enabled when | Agent sends | Agent receives | Refresh |
-|---|---|---|---|---|
-| relay | `relay` (default) | its OAuth client + scopes | credentials with its client secret | agent to provider |
-| enterprise | `enterprise`, with the company's client in the settings | API key only | refresh token, no client secret | through AI-Login |
+| Mode | Agent sends | Agent receives | Refresh |
+|---|---|---|---|
+| `relay` (default) | its OAuth client + scopes | credentials with its client secret | agent to Google |
+| `enterprise` | nothing | tokens, no client secret | through AI-Login: **not implemented** |
 
 ## Invariants
 
 - PKCE S256 on every flow.
-- `state` is random and single-use. It is visible to the user, so it never grants access to the result: `ws_token` does.
-- Compare `ws_token` and API keys in constant time (`secrets.compare_digest`).
-- Drop a relay client secret right after the code exchange, whether it succeeds or not.
-- Sessions expire (was 600 s), are capped (was 1000) and are never persisted.
-- No code, token or client secret in logs, traces or error messages.
+- `state` is random and single-use. The user sees it, so it never gives access to the result: only the socket that created
+  the connection receives it.
+- `SessionDal.claim` removes the client secret and the verifier from the store: they are gone whether the exchange
+  succeeds or not.
+- API keys are compared in constant time.
+- Sessions expire through an event loop timer (`session_ttl`), are capped (`max_sessions`) and are never persisted.
+- `AppError.detail` is shown to agents and users: no code, token or client secret in it.
+- `include_granted_scopes` is not sent: Google would return scopes granted earlier, beyond the ones requested.
 - In-memory state means one uvicorn worker. Several workers need a shared store (milestone 4).
 
-## Proposed mapping to the layers
+## Where
 
-File names are a proposal; the layer rules in [AGENT.md](../../AGENT.md) are not.
+| Responsibility | Place |
+|---|---|
+| WebSocket / Google routes / result page | `api/v1/connection.py` / `api/google.py` / `api/pages.py` |
+| Mode rules, create, complete, wait | `service/sign_in.py` |
+| Google URLs, scopes, code exchange | `service/providers/google.py` |
+| Domain errors with a status code | `service/errors.py` |
+| Pending sessions | `dal/sessions.py` |
+| Data shared by the layers | `models/domain/sign_in.py`, `models/domain/mode.py` |
 
-| Responsibility | Place | Source in `410adba` |
-|---|---|---|
-| Routes, WebSocket, HTML pages | `api/v1/` | `app.py`, `pages.py` |
-| Create, complete, wait, refresh; PKCE; mode rules | `service/sign_in.py` | `app.py`, `sessions.py` |
-| Provider contract, registry, Google | `service/providers/` | `providers/` |
-| Domain errors with a status code | `service/errors.py` | `ProviderError` |
-| In-memory session store | `dal/sessions.py` | `sessions.py` |
-| Request and response bodies | `models/requests/`, `models/responses/` | `app.py` |
-| Settings | `config.py` | `config.py` |
+An invalid company client or scope stops the server at startup, in `SignInService.__init__`.
 
-Changes needed while porting: dataclasses become Pydantic models, raw dicts between layers become models, `HTTPException`
-in logic becomes domain errors, and secrets are typed `SecretStr`.
+## Second provider
 
-## Settings
+`SignInService` uses `GoogleProvider` directly: there is no provider contract or registry yet. Extract them when adding
+the second provider, when what differs is known. `create_new_connection` will then need to say which provider it is for.
 
-Implemented in `config.py`, listed in [README.md](README.md#runtime-facts). The mode is one enum for the whole server, and
-`AI_LOGIN_GOOGLE_*` exists only in enterprise mode. A setting to enable providers comes with the second provider.
-
-## Provider contract
-
-A provider declares its name, authorize and token URLs, allowed scopes, short service names (`gmail` -> full scopes) and
-extra authorize parameters. It overrides client parsing and credential shape only when they differ. Adding one = one
-module + one registry line + tests.
-
-Google: web clients only, id ending in `.apps.googleusercontent.com`; `access_type=offline` and `prompt=consent`, to always
-get a refresh token.
-
-## Tests to port
-
-`git show 410adba:tests/test_app.py`. Provider token endpoints are faked with an injected `httpx` transport. Add one test
-that no secret from a callback or WebSocket URL reaches the logs or spans.
+Google: web clients only, id ending in `.apps.googleusercontent.com`; `access_type=offline` and `prompt=consent`, to
+always get a refresh token.

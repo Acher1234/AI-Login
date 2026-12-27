@@ -11,7 +11,7 @@ any browser and the agent gets the credentials. No secret is ever pasted into a 
 
 ## Success criteria
 
-- An agent signs a user in with one HTTP call, one WebSocket wait and no browser on its side.
+- An agent signs a user in with one WebSocket and no browser on its side.
 - A company can run it with its own OAuth clients and scopes. Agents never see the client secret.
 - Adding a provider takes one module and one registry line, with no change to the core.
 - Nothing sensitive is persisted or logged by default.
@@ -24,16 +24,16 @@ any browser and the agent gets the credentials. No secret is ever pasted into a 
 
 ## Where we are
 
-A first version of the relay (Google, relay and enterprise modes) was built in commit `410adba`. Commit `6feb556`
-replaced it with a layered FastAPI base, so **sign-in does not work today**: the only API route is
-`GET /api/v1/health`. The next step is to bring the relay back on top of the new layers.
+Google sign-in works in relay and enterprise modes, on the layered base. Agents use one WebSocket,
+`/api/v1/create_new_connection`. Missing for milestone 1: the refresh route, without which an enterprise agent loses
+access when its token expires, and a test with a real Google client.
 
 ## Milestones
 
 | # | Milestone | Content | Status |
 |---|---|---|---|
 | 0 | Base | Layered app (`api` -> `service` -> `dal`), settings, OpenTelemetry, Dockerfile, pre-commit, docs | in progress |
-| 1 | Google | Relay and enterprise modes, PKCE, WebSocket delivery, refresh endpoint, tests | to port from `410adba` |
+| 1 | Google | Relay and enterprise modes, PKCE, WebSocket delivery, refresh endpoint, tests | in progress |
 | 2 | More providers | Microsoft (Entra ID / Graph), GitHub, Slack, Notion: one module each, with its credential shape | todo |
 | 3 | Clients | Client snippets (Python, shell), integration with the `meta-google` skill and other Meta-Skills | todo |
 | 4 | Production | Optional shared store (Redis) for several workers, rate limiting, metrics | todo |
@@ -45,14 +45,14 @@ replaced it with a layered FastAPI base, so **sign-in does not work today**: the
 2. Done: masked body logs (`LOGS_BODY`, on by default), with a setting to choose the visible fields.
 3. Done: settings. Mode, public URL, API keys, session lifetime and cap, Google client and scopes. An invalid
    combination fails at startup.
-4. Provider contract, registry and the Google provider.
-5. In-memory session store: single use, expiry, cap.
-6. Sign-in service: create, complete, wait, refresh. Domain errors only, no FastAPI imports.
-7. Routes, then their pages in [docs/Human/05-routes](docs/Human/05-routes/00-overview.md) move from planned to
-   available.
-8. Port the tests from `410adba:tests/test_app.py`.
+4. Done: Google provider. The provider contract and registry come with the second provider.
+5. Done: in-memory session store. Single use, expiry, cap.
+6. Done: sign-in service. Create, complete, wait.
+7. Done: routes. `create_new_connection`, `get_google_callback` and the Google callback, with their tests and pages.
+8. Refresh route for enterprise mode.
+9. Try both modes with a real Google client.
 
-The target design is in [docs/AI/sign-in-design.md](docs/AI/sign-in-design.md).
+The design is in [docs/AI/sign-in-design.md](docs/AI/sign-in-design.md).
 
 ## Open questions
 

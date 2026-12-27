@@ -5,8 +5,9 @@ Read this first. Code is the source of truth; if a page disagrees with it, trust
 ## State
 
 - Purpose: OAuth sign-in relay for agents that cannot receive a localhost redirect.
-- Implemented: layered FastAPI base, settings, OpenTelemetry, one route (`GET /api/v1/health`).
-- **Not implemented: everything about sign-in** (providers, sessions, callback, WebSocket, refresh, API keys).
+- Implemented: layered FastAPI base, settings, OpenTelemetry, health check, Google sign-in in relay and enterprise
+  modes (WebSocket + callback).
+- **Not implemented:** refresh in enterprise mode, other providers, a store shared by several workers.
 - An earlier flat implementation exists only in Git: `git show 410adba:src/ai_login/app.py`. Removed in `6feb556`.
   Reuse its behaviour, not its structure: it uses dataclasses, `__init__.py`, `os.environ` and `HTTPException` in logic,
   all forbidden by [AGENT.md](../../AGENT.md).
@@ -17,7 +18,7 @@ Read this first. Code is the source of truth; if a page disagrees with it, trust
 |---|---|
 | Coding rules, layout, commands (mandatory) | [AGENT.md](../../AGENT.md) |
 | Route contracts, implemented and planned | [routes.md](routes.md) |
-| Sign-in target design and how it maps to the layers | [sign-in-design.md](sign-in-design.md) |
+| Sign-in design, invariants, where each part lives | [sign-in-design.md](sign-in-design.md) |
 | Goal, milestones, open questions | [PLAN.md](../../PLAN.md) |
 | FastAPI patterns | `.claude/skills/fastapi-app/SKILL.md` |
 | How to maintain these docs | `.claude/skills/project-docs/SKILL.md` |
@@ -60,7 +61,6 @@ Read this first. Code is the source of truth; if a page disagrees with it, trust
   masked unless their exact dotted path is in `log_body_fields`. List items use the path of the list. Field names are
   always visible. Outgoing calls to providers are not covered. New secret field: add its name to `_SECRET_FIELDS`.
 - At `INFO`, `httpx` logs the URL of each outgoing request, without its query. Still send secrets in the body, never in the URL.
-- No `AppError` type or handler exists yet. The first service that can fail must add them; services cannot raise
-  `HTTPException`.
-- `httpx` is a dev dependency only. Move it to the runtime dependencies before using it in `src/`.
-- `dal/` and `models/requests/` contain only `.gitkeep`. Remove it when adding the first file.
+- Services raise `AppError` subclasses (`service/errors.py`), never `HTTPException`. The WebSocket and the callback catch
+  them; there is no global handler yet. The first JSON route that can fail must add one in `main.py`.
+- `create_app(transport=...)` replaces the calls to Google in tests, see `tests/test_sign_in.py`.

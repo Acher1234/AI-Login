@@ -1,6 +1,6 @@
 # Route contracts
 
-Prefix: `/api/v1`, set in `src/ai_login/api/v1/router.py`. Errors: `{"detail": ...}` (FastAPI default).
+Prefix: `/api/v1`, set in `src/ai_login/api/v1/router.py`; `/api/google` (unversioned) in `src/ai_login/api/google.py`. Errors: `{"detail": ...}` (FastAPI default).
 Built in, outside the prefix: `/docs`, `/redoc`, `/openapi.json`.
 
 ## Implemented
@@ -13,46 +13,34 @@ Built in, outside the prefix: `/docs`, `/redoc`, `/openapi.json`.
 - Used by the Dockerfile `HEALTHCHECK`: changing the path means changing the Dockerfile.
 - Test: `tests/test_health.py`.
 
+### `GET /api/google/get_google_callback`
+
+- Handler in `api/google.py`. Auth: none. `200` `GoogleCallbackResponse`: `{"callback_url": <Settings.google_callback_url>}`.
+
+### `WS /api/v1/create_new_connection`
+
+- Handler in `api/v1/connection.py`. Not in OpenAPI. Auth: `Authorization: Bearer <key>` on the handshake if `api_keys` is
+  set. The socket is always accepted first; errors are messages.
+- Server messages (`models/responses/connection.py`, `None` fields omitted): `connected` (`id`, `mode`), `auth_url` (`id`,
+  `auth_url`, `expires_in`), `done` (`id`, `provider`, `mode`, `credentials`), `error` (`id`, `error`).
+- Relay: the agent must send one `ConnectionRequest` (`client_id`, `client_secret`, `scopes`: 1 to 50; extra fields
+  refused) within `REQUEST_TIMEOUT` (30 s). Enterprise: any message from the agent is an error, even after `auth_url`.
+- `credentials`: `type` (`authorized_user` in relay, `ai_login` in enterprise), `client_id`, `client_secret` (relay only),
+  `refresh_token`, `token`, `expiry` (ISO 8601 UTC), `scopes` (granted, not requested), `token_uri`.
+- Close code: `1000`, or `4000 + AppError.status_code`: `4400`, `4401`, `4408`, `4502`, `4503`.
+- Socket closed by the agent: the sign-in is dropped. There is no reconnection.
+
+### `GET /api/google/callback?state=&code=&error=`
+
+- Handler in `api/google.py`. Called by the user's browser. HTML page: `200` signed in, `400` failed or link expired.
+- `state` is the connection `id`. It is claimed before the code exchange, so a second call never reaches Google.
+- `error` is only repeated to the agent if it looks like an OAuth code (`[a-z_]`): anyone can write that parameter.
+
+Tests: `tests/test_sign_in.py`.
+
 ## Planned: do not call, returns 404
 
-Behaviour below comes from the implementation in `410adba`. The callback URL registered with Google is
-`Settings.google_callback_url`: `<public_url>/api/google/callback`.
-
-Auth on `POST` routes: `Authorization: Bearer <key>` if API keys are configured, else open. Failure: `401`.
-
-### `POST /api/v1/{provider}/sessions`
-
-- Relay body: `{"scopes": [str], "client_secret": {"client_id": str, "client_secret": str}}`. At most 50 scopes. Google
-  also accepts its downloaded JSON (`{"web": {...}}`) and rejects desktop clients (`installed`).
-- Enterprise body: `{}`. Sending scopes or a client: `400`.
-- `200`: `id`, `provider`, `mode` (`relay` | `enterprise`), `auth_url`, `ws_url`, `ws_token`, `expires_in`.
-- `400` invalid client or scope; `404` unknown provider; `503` session cap reached.
-
-### `WS /api/v1/sessions/{id}/ws?token=<ws_token>`
-
-- Accepts, sends exactly one JSON message, closes.
-- `{"status": "done", "provider", "mode", "credentials"}`
-- `{"status": "error", "error"}`; with close code `4401` for an unknown session or bad token.
-- `{"status": "expired", "error"}`
-- The session is dropped after delivery or expiry.
-
-`credentials` by mode:
-
-| Mode | Fields |
-|---|---|
-| relay, Google | `type: "authorized_user"`, `client_id`, `client_secret` + common |
-| relay, other | `type: "oauth2"`, `provider`, `client_id`, `client_secret` + common |
-| enterprise | `type: "ai_login"`, `provider`, `server`, `client_id` + common, no client secret |
-
-Common: `refresh_token`, `token`, `expiry` (ISO 8601 UTC), `scopes` (list), `token_uri`.
-
-### `GET /api/v1/{provider}/callback?state=&code=&error=`
-
-- Called by the user's browser. Returns HTML, never credentials.
-- Unknown, expired or other-provider `state`: "Link expired" page, no session changed.
-- Already completed: "Already done" page.
-- `error` or no `code`: session finishes with `error`.
-- Otherwise exchanges the code with the PKCE verifier; session finishes with `done`, or `error` if the exchange fails.
+Behaviour below comes from the implementation in `410adba`.
 
 ### `POST /api/v1/{provider}/refresh`
 

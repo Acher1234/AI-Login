@@ -8,10 +8,10 @@ request -> api -> service -> dal
 
 | Folder in `src/ai_login/` | Role |
 |---|---|
-| `api/v1/` | HTTP: reads the request, calls a service, returns a response |
+| `api/` | HTTP and WebSocket: reads the request, calls a service, returns a response |
 | `service/` | The logic. Knows nothing about HTTP |
-| `dal/` | Data access. Empty for now |
-| `models/` | The shape of requests and responses |
+| `dal/` | Data access: the pending sign-ins, in memory |
+| `models/` | The shape of requests, responses, and the data shared by the layers |
 | `telemetry/` | Logs and traces |
 | `config.py` | Settings |
 | `main.py` | Builds the application and starts the server |
@@ -24,28 +24,29 @@ This separation lets us test the logic without HTTP, and change the storage with
 2. `service/health.py` builds the answer.
 3. `models/responses/health.py` defines its fields.
 
-## Planned: a sign-in
+## A sign-in
 
 ```
-agent                       AI-Login                    provider             user
-  | 1. create a session ------>|                           |                   |
-  |<-- link + wait token ------|                           |                   |
-  | 2. wait (WebSocket) ------>|                           |                   |
-  | 3. send the link --------------------------------------------------------->|
-  |                            |                           |<-- 4. accepts ----|
-  |                            |<-- 5. redirect with code ---------------------|
-  |                            |--- 6. exchange the code ->|                   |
+agent                       AI-Login                    Google               user
+  | 1. open a WebSocket ----->|                           |                   |
+  |<-- id ---------------------|                           |                   |
+  | 2. client + scopes ------->|  (relay mode only)        |                   |
+  |<-- 3. link ----------------|                           |                   |
+  | 4. send the link --------------------------------------------------------->|
+  |                            |                           |<-- 5. accepts ----|
+  |                            |<-- 6. redirect with code ---------------------|
+  |                            |--- 7. exchange the code ->|                   |
   |                            |<-- tokens ----------------|                   |
-  |<-- 7. credentials ---------|                           |                   |
+  |<-- 8. credentials ---------|                           |                   |
 ```
 
-There will be two modes, chosen for each provider:
+There are two modes, chosen for the whole server with `AI_LOGIN_MODE`:
 
 | | Relay | Enterprise |
 |---|---|---|
 | Who owns the OAuth client | the agent | the company running the server |
 | Who chooses the scopes | the agent | the company |
-| The agent receives | full credentials | a refresh token, never the client secret |
-| Renewing access | directly with the provider | through AI-Login |
+| The agent receives | full credentials | tokens, never the client secret |
+| Renewing access | directly with Google | through AI-Login (planned) |
 
 Previous: [Configuration](03-configuration.md) | Next: [Routes](05-routes/00-overview.md)

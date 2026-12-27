@@ -11,8 +11,8 @@ receive that. AI-Login receives it instead and passes the credentials to the age
 3. The user opens the link in any browser and accepts.
 4. AI-Login gives the credentials to the agent and forgets them.
 
-> **Current state.** The application base is in place, but sign-in is not available yet. The only API route today is
-> the [health check](05-routes/01-health.md). Pages about sign-in are marked **Planned**. See [PLAN.md](../../PLAN.md).
+> **Current state.** Google sign-in is available. Renewing access in enterprise mode, and other providers, are not. See
+> [PLAN.md](../../PLAN.md).
 
 ## The path to follow
 

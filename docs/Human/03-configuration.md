@@ -21,9 +21,6 @@ variable wins over `.env`. Restart the server after a change.
 An invalid value, such as an unknown log level, stops the server at startup with a message naming the setting. An unknown
 `AI_LOGIN_` variable is ignored, so check the spelling if a setting seems to have no effect.
 
-Sign-in itself does not exist yet: the last five settings, and the Google ones below, are checked at startup but no route
-uses them.
-
 ## Google, in enterprise mode
 
 | Variable | Purpose |
@@ -47,13 +44,13 @@ to `<endpoint>/v1/traces`. Without it, traces are not sent anywhere.
 Body logs are on by default, with values masked. Choose the fields to show, or set `LOGS_BODY=false` to turn them off:
 
 ```bash
-AI_LOGIN_LOG_BODY_FIELDS=scopes,client_secret.client_id uv run ai-login
+AI_LOGIN_LOG_BODY_FIELDS=scopes,client_id uv run ai-login
 ```
 
 Every field name is logged, but a value is replaced by its type, and its length for text, unless you listed the field:
 
 ```
-POST /example request body: {"scopes": ["gmail"], "client_secret": {"client_id": "my-app", "client_secret": "<str:6>"}}
+WebSocket /api/v1/create_new_connection received body: {"client_id": "my-app", "client_secret": "<str:6>", "scopes": ["gmail"]}
 ```
 
 - Start with an empty list, look at the names, then add the ones you need. Use dots for a nested field.

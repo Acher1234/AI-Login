@@ -1,6 +1,7 @@
 # AI-Login
 
-OAuth sign-in relay for AI agents, built with FastAPI. Sign-in itself is not available yet: see [PLAN.md](PLAN.md).
+OAuth sign-in relay for AI agents, built with FastAPI. Google sign-in works; what comes next is in
+[PLAN.md](PLAN.md).
 
 - [docs/Human](docs/Human/01-overview.md): guide for people, read in order
 - [docs/AI](docs/AI/README.md): reference for AI agents

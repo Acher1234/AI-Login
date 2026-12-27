@@ -31,4 +31,4 @@ If the server has API keys, the agent sends one as `Authorization: Bearer <key>`
 | `422` | `refresh_token` missing or empty |
 | `502` | The provider refused, for example because the user removed the access |
 
-Previous: [Callback](04-callback.md) | Next: [Security](../06-security.md)
+Previous: [Google callback](04-google-callback.md) | Next: [Security](../06-security.md)

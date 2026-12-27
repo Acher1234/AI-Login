@@ -8,6 +8,7 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.168.4",
+    "httpx>=0.29.0",
     "opentelemetry-exporter-otlp-proto-http>=1.46.2",
     "opentelemetry-instrumentation-fastapi>=0.67b2",
     "opentelemetry-instrumentation-logging>=0.67b2",
@@ -29,7 +30,6 @@ namespace = true  # no __init__.py files
 
 [dependency-groups]
 dev = [
-    "httpx>=0.29.0",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
