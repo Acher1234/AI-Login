@@ -41,17 +41,16 @@ replaced it with a layered FastAPI base, so **sign-in does not work today**: the
 
 ### Milestone 1, step by step
 
-1. **Stop URLs from reaching logs and traces.** Today uvicorn's access log and the FastAPI trace spans both record the
-   full query string. On the callback and the WebSocket, that is the OAuth code and the session token. Do this first,
-   with a test that proves it.
-2. Settings: public URL, enabled providers, API keys, session lifetime and cap, provider client and scopes.
+1. Done: query strings are removed from logs and traces, with a test that proves it.
+2. Done: masked body logs (`LOGS_BODY`, on by default), with a setting to choose the visible fields.
+3. Settings: public URL, enabled providers, API keys, session lifetime and cap, provider client and scopes.
    Fail at startup on an invalid combination.
-3. Provider contract, registry and the Google provider.
-4. In-memory session store: single use, expiry, cap.
-5. Sign-in service: create, complete, wait, refresh. Domain errors only, no FastAPI imports.
-6. Routes, then their pages in [docs/Human/05-routes](docs/Human/05-routes/00-overview.md) move from planned to
+4. Provider contract, registry and the Google provider.
+5. In-memory session store: single use, expiry, cap.
+6. Sign-in service: create, complete, wait, refresh. Domain errors only, no FastAPI imports.
+7. Routes, then their pages in [docs/Human/05-routes](docs/Human/05-routes/00-overview.md) move from planned to
    available.
-7. Port the tests from `410adba:tests/test_app.py`.
+8. Port the tests from `410adba:tests/test_app.py`.
 
 The target design is in [docs/AI/sign-in-design.md](docs/AI/sign-in-design.md).
 

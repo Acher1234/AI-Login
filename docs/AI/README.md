@@ -31,7 +31,7 @@ Read this first. Code is the source of truth; if a page disagrees with it, trust
   environment must call `get_settings.cache_clear()` before `create_app()`; `tests/conftest.py` clears it around each test.
 - Lifespan: `telemetry.start()` attaches the root log handler, `telemetry.shutdown()` removes it and flushes. Use
   `with TestClient(app)` or the `client` fixture, otherwise the lifespan does not run.
-- `Settings` is frozen, has the prefix `AI_LOGIN_`, reads `.env` from the working directory and ignores unknown names.
+- `Settings` is frozen, has the prefix `AI_LOGIN_` (except `LOGS_BODY`), reads `.env` from the working directory and ignores unknown names.
 
 | Setting | Type | Default |
 |---|---|---|
@@ -40,13 +40,21 @@ Read this first. Code is the source of truth; if a page disagrees with it, trust
 | `port` | `int` | `8080` |
 | `log_level` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` | `INFO` |
 | `otlp_endpoint` | `str` or `None` | `None` (console logs only, traces not exported) |
+| `logs_body` | `bool`, read from `LOGS_BODY` (no prefix) | `True`, but off when `otlp_endpoint` is set. Explicit `true` with `otlp_endpoint`: startup error |
+| `log_body_fields` | `frozenset[str]`, comma-separated in the environment | empty. A secret name (`_SECRET_FIELDS` in `config.py`): startup error |
 
 ## Pitfalls
 
-- **Query strings leak into telemetry.** uvicorn's access log is on and goes through the root logger; FastAPI
-  instrumentation puts the full URL in the span attribute `http.url`. Any route with a secret in its query (OAuth
-  `code`, WebSocket `token`) leaks it to the console and to OTLP. Fix both before adding such a route, and test it.
-- At `INFO`, `httpx` logs the URL of each outgoing request. Send secrets in the body, never in the URL.
+- Query strings are removed from every log message and from the URL attributes of request spans by
+  `telemetry/redaction.py`; `tests/test_telemetry.py` proves it on a real server, HTTP and WebSocket. Not covered: log
+  `extra` attributes, exception tracebacks, and secrets in the path. Never put a secret there.
+- Headers are never recorded, and bodies only by the masked body logs below: `telemetry/setup.py` drops the ASGI `receive`/`send` spans and keeps the
+  `uvicorn.error`, `websockets`, `httpcore` and `urllib3` loggers at `INFO` or above, even with
+  `AI_LOGIN_LOG_LEVEL=DEBUG` (at `DEBUG` they log raw traffic). Do not log a body or a header from app code.
+- `Settings.body_logs_enabled` (on by default) adds `BodyLogMiddleware` (`telemetry/bodies.py`): HTTP bodies and WebSocket messages at `INFO`, values
+  masked unless their exact dotted path is in `log_body_fields`. List items use the path of the list. Field names are
+  always visible. Outgoing calls to providers are not covered. New secret field: add its name to `_SECRET_FIELDS`.
+- At `INFO`, `httpx` logs the URL of each outgoing request, without its query. Still send secrets in the body, never in the URL.
 - No `AppError` type or handler exists yet. The first service that can fail must add them; services cannot raise
   `HTTPException`.
 - `httpx` is a dev dependency only. Move it to the runtime dependencies before using it in `src/`.

@@ -21,7 +21,9 @@ src/ai_login/
     responses/   response bodies
   telemetry/     all OpenTelemetry / OTLP code
     setup.py     Telemetry class used by main.py
+    bodies.py    masked body logs, on by default (LOGS_BODY)
     logger.py    Log class: get_logger() for the app, log provider and exporters
+    redaction.py UrlRedactor: removes query strings from logs and spans
     traces.py    Trace class: trace provider and exporter
 tests/
   conftest.py    shared fixtures: `client`, default settings
@@ -40,7 +42,7 @@ tests/
 - Never create `__init__.py` files: the packages are namespace packages. Import from the full module path,
   e.g. `from ai_login.models.responses.health import HealthResponse`.
 - Read environment variables only through `Settings` in `config.py`, never `os.environ`. Variables are prefixed
-  with `AI_LOGIN_`; add each new one to `.env.example`.
+  with `AI_LOGIN_` (only exception: `LOGS_BODY`); add each new one to `.env.example`.
 - Log only through `log = Log.get_logger(__name__)` (`from ai_login.telemetry.logger import Log`). Never import
   `logging` outside `telemetry/`. No `print`. Import `opentelemetry` only inside `telemetry/`. Never log secrets or tokens.
 - New route: create `api/v1/<name>.py` with a `router`, then include it in `api/v1/router.py`. Add a test
