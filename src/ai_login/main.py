@@ -6,6 +6,7 @@ from fastapi import FastAPI
 
 from ai_login.api.v1.router import router as v1_router
 from ai_login.config import get_settings
+from ai_login.models.domain.mode import Mode
 from ai_login.telemetry.logger import Log
 from ai_login.telemetry.setup import Telemetry
 
@@ -19,7 +20,9 @@ def create_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
         telemetry.start()
-        log.info("%s started", settings.service_name)
+        log.info("%s started in %s mode", settings.service_name, settings.mode)
+        if settings.mode is Mode.ENTERPRISE and not settings.api_keys:
+            log.warning("No AI_LOGIN_API_KEYS: anyone who reaches this server can use the company's OAuth client")
         yield
         telemetry.shutdown()
 

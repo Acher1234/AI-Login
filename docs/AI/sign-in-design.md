@@ -10,12 +10,12 @@
 4. Server exchanges `code` + verifier for tokens, builds the credentials and wakes the WebSocket.
 5. Server sends one message and deletes the session.
 
-## Modes, per provider
+## Modes, one per server (`AI_LOGIN_MODE`)
 
 | Mode | Enabled when | Agent sends | Agent receives | Refresh |
 |---|---|---|---|---|
-| relay | no server-side client | its OAuth client + scopes | credentials with its client secret | agent to provider |
-| enterprise | client id and secret both set | API key only | refresh token, no client secret | through AI-Login |
+| relay | `relay` (default) | its OAuth client + scopes | credentials with its client secret | agent to provider |
+| enterprise | `enterprise`, with the company's client in the settings | API key only | refresh token, no client secret | through AI-Login |
 
 ## Invariants
 
@@ -44,20 +44,10 @@ File names are a proposal; the layer rules in [AGENT.md](../../AGENT.md) are not
 Changes needed while porting: dataclasses become Pydantic models, raw dicts between layers become models, `HTTPException`
 in logic becomes domain errors, and secrets are typed `SecretStr`.
 
-## Settings to add
+## Settings
 
-Names from `410adba`. The provider names have no `AI_LOGIN_` prefix, which conflicts with the current rule: decide when
-porting.
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `AI_LOGIN_PUBLIC_URL` | required | Base of the redirect and WebSocket URLs |
-| `AI_LOGIN_PROVIDERS` | all known | Enabled providers |
-| `AI_LOGIN_API_KEYS` | empty (open) | Accepted agent keys |
-| `AI_LOGIN_SESSION_TTL` | `600` | Session lifetime in seconds |
-| `AI_LOGIN_MAX_SESSIONS` | `1000` | Pending session cap |
-| `<PROVIDER>_CLIENT_ID`, `<PROVIDER>_CLIENT_SECRET` | empty | Both set: enterprise. Only one set: refuse to start |
-| `<PROVIDER>_SCOPES` | none | Required in enterprise: short names or full scopes |
+Implemented in `config.py`, listed in [README.md](README.md#runtime-facts). The mode is one enum for the whole server, and
+`AI_LOGIN_GOOGLE_*` exists only in enterprise mode. A setting to enable providers comes with the second provider.
 
 ## Provider contract
 

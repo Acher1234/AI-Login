@@ -42,6 +42,11 @@ Read this first. Code is the source of truth; if a page disagrees with it, trust
 | `otlp_endpoint` | `str` or `None` | `None` (console logs only, traces not exported) |
 | `logs_body` | `bool`, read from `LOGS_BODY` (no prefix) | `True`, but off when `otlp_endpoint` is set. Explicit `true` with `otlp_endpoint`: startup error |
 | `log_body_fields` | `frozenset[str]`, comma-separated in the environment | empty. A secret name (`_SECRET_FIELDS` in `config.py`): startup error |
+| `mode` | `Mode` enum (`models/domain/mode.py`): `relay`, `enterprise` | `relay`. One mode for the whole server |
+| `public_url` | `str`, https or http on localhost, no trailing slash | `http://localhost:8080` |
+| `api_keys` | `frozenset[SecretStr]`, comma-separated | empty = open. Empty in enterprise mode: warning at startup |
+| `session_ttl`, `max_sessions` | `int` > 0 | `600`, `1000` |
+| `google` | `GoogleSettings` (`client_id`, `client_secret: SecretStr`, `scopes`, optional `redirect_url`) or `None`, from `AI_LOGIN_GOOGLE_*` | `None`. Required in enterprise mode, startup error in relay mode |
 
 ## Pitfalls
 

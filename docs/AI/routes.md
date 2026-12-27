@@ -15,8 +15,8 @@ Built in, outside the prefix: `/docs`, `/redoc`, `/openapi.json`.
 
 ## Planned: do not call, returns 404
 
-Behaviour below comes from the implementation in `410adba`. The `/api/v1` prefix is an assumption from the current
-versioning rule, still listed as an open question in [PLAN.md](../../PLAN.md).
+Behaviour below comes from the implementation in `410adba`. The callback URL registered with Google is
+`Settings.google_callback_url`: `<public_url>/api/google/callback`.
 
 Auth on `POST` routes: `Authorization: Bearer <key>` if API keys are configured, else open. Failure: `401`.
 

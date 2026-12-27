@@ -43,8 +43,8 @@ replaced it with a layered FastAPI base, so **sign-in does not work today**: the
 
 1. Done: query strings are removed from logs and traces, with a test that proves it.
 2. Done: masked body logs (`LOGS_BODY`, on by default), with a setting to choose the visible fields.
-3. Settings: public URL, enabled providers, API keys, session lifetime and cap, provider client and scopes.
-   Fail at startup on an invalid combination.
+3. Done: settings. Mode, public URL, API keys, session lifetime and cap, Google client and scopes. An invalid
+   combination fails at startup.
 4. Provider contract, registry and the Google provider.
 5. In-memory session store: single use, expiry, cap.
 6. Sign-in service: create, complete, wait, refresh. Domain errors only, no FastAPI imports.
@@ -56,9 +56,6 @@ The target design is in [docs/AI/sign-in-design.md](docs/AI/sign-in-design.md).
 
 ## Open questions
 
-- Sign-in paths: the original design has no version prefix (`/{provider}/sessions`), the new base puts every route under
-  `/api/v1`. These docs assume `/api/v1`. The callback URL is registered with each provider, so settle this before
-  milestone 1 ships.
 - Hosted default instance: who runs it, and under which domain?
 - Provider credential formats: return each provider's native format, or one common shape?
 - Persistence for multi-worker deployments: Redis only, or a pluggable store?
