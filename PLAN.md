@@ -36,7 +36,7 @@ Google client.
 | 1 | Google | Relay and enterprise modes, PKCE, WebSocket delivery, refresh endpoint, tests | in progress |
 | 2 | More providers | Microsoft (Entra ID / Graph), GitHub, Slack, Notion: one module each, with its credential shape | todo |
 | 3 | Clients | Client snippets (Python, shell), integration with the `meta-google` skill and other Meta-Skills | todo |
-| 4 | Production | Optional shared store (Redis) for several workers, rate limiting, metrics | todo |
+| 4 | Production | Several workers behind a load balancer, with Redis ([design](docs/AI/load-balancing-design.md)), rate limiting, metrics | todo |
 | 5 | Deployment | Published image, example HTTPS reverse-proxy config, hosted default instance | todo |
 
 ### Milestone 1, step by step
@@ -58,4 +58,3 @@ The design is in [docs/AI/sign-in-design.md](docs/AI/sign-in-design.md).
 
 - Hosted default instance: who runs it, and under which domain?
 - Provider credential formats: return each provider's native format, or one common shape?
-- Persistence for multi-worker deployments: Redis only, or a pluggable store?

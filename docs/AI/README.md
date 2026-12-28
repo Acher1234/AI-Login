@@ -7,7 +7,7 @@ Read this first. Code is the source of truth; if a page disagrees with it, trust
 - Purpose: OAuth sign-in relay for agents that cannot receive a localhost redirect.
 - Implemented: layered FastAPI base, settings, OpenTelemetry, health check, Google sign-in in relay and enterprise
   modes (WebSocket + callback).
-- **Not implemented:** other providers, a store shared by several workers.
+- **Not implemented:** other providers, several workers ([design](load-balancing-design.md)).
 - An earlier flat implementation exists only in Git: `git show 410adba:src/ai_login/app.py`. Removed in `6feb556`.
   Reuse its behaviour, not its structure: it uses dataclasses, `__init__.py`, `os.environ` and `HTTPException` in logic,
   all forbidden by [AGENT.md](../../AGENT.md).
@@ -19,6 +19,7 @@ Read this first. Code is the source of truth; if a page disagrees with it, trust
 | Coding rules, layout, commands (mandatory) | [AGENT.md](../../AGENT.md) |
 | Route contracts | [routes.md](routes.md) |
 | Sign-in design, invariants, where each part lives | [sign-in-design.md](sign-in-design.md) |
+| Planned: several workers behind a load balancer | [load-balancing-design.md](load-balancing-design.md) |
 | Goal, milestones, open questions | [PLAN.md](../../PLAN.md) |
 | Tests done by hand, with a real Google client | [08-manual-tests.md](../Human/08-manual-tests.md) |
 | FastAPI patterns | `.claude/skills/fastapi-app/SKILL.md` |

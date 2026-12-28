@@ -33,7 +33,8 @@ answers the agent, so two answers can never be sent.
 - Connections are never persisted.
 - `AppError.detail` is shown to agents and users: no code, token or client secret in it.
 - `include_granted_scopes` is not sent: Google would return scopes granted earlier, beyond the ones requested.
-- In-memory state means one uvicorn worker. Several workers need a shared store (milestone 4).
+- In-memory state means one uvicorn worker. For several workers, see
+  [load-balancing-design.md](load-balancing-design.md) (planned).
 
 ## Where
 
