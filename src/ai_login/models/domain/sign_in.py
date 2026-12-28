@@ -2,15 +2,9 @@ import base64
 import hashlib
 import secrets
 from datetime import datetime
-from typing import Annotated
 
-from pydantic import BaseModel, Field, InstanceOf, SecretStr, StringConstraints
+from pydantic import BaseModel, Field, InstanceOf, SecretStr
 from starlette.websockets import WebSocket
-
-
-class OAuthClient(BaseModel):
-    client_id: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-    client_secret: Annotated[SecretStr, Field(min_length=1)]
 
 
 class SignInRequest(BaseModel):

@@ -40,6 +40,10 @@ class FakeGoogle:
     async def __call__(self, request: httpx.Request) -> httpx.Response:
         form = {name: values[0] for name, values in parse_qs(request.content.decode()).items()}
         self.forms.append(form)
+        if form["grant_type"] == "refresh_token":
+            if form["refresh_token"] != "rt":
+                return httpx.Response(400, json={"error": "invalid_grant"})
+            return httpx.Response(200, json={"access_token": "at-2", "expires_in": 3599})
         if form["code"] == "slow":
             await asyncio.sleep(0.3)
         if form["code"] == "down":
@@ -201,6 +205,44 @@ class TestEnterprise:
     def test_does_not_start_with_bad_settings(self, env: dict[str, str], connect: Connect) -> None:
         with pytest.raises(InvalidRequestError):
             connect(**{**ENTERPRISE, **env})
+
+
+class TestRefresh:
+    URL = "/api/v1/google/refresh"
+
+    def test_returns_new_token(self, connect: Connect, google: FakeGoogle) -> None:
+        with connect(**ENTERPRISE) as client:
+            response = client.post(self.URL, json={"refresh_token": "rt"})
+        assert response.status_code == 200
+        body = response.json()
+        assert body.pop("expiry").endswith("Z")
+        assert body == {"token": "at-2", "scopes": ["https://www.googleapis.com/auth/calendar"]}
+        assert google.forms == [
+            {
+                "client_id": ENTERPRISE["AI_LOGIN_GOOGLE_CLIENT_ID"],
+                "client_secret": "company-secret",
+                "refresh_token": "rt",
+                "grant_type": "refresh_token",
+            }
+        ]
+
+    def test_refused_in_relay_mode(self, connect: Connect, google: FakeGoogle) -> None:
+        with connect() as client:
+            response = client.post(self.URL, json={"refresh_token": "rt"})
+        assert response.status_code == 400
+        assert "Relay mode" in response.json()["detail"]
+        assert google.forms == []
+
+    def test_reports_refusal(self, connect: Connect) -> None:
+        with connect(**ENTERPRISE) as client:
+            response = client.post(self.URL, json={"refresh_token": "revoked"})
+        assert response.status_code == 502
+        assert "invalid_grant" in response.json()["detail"]
+
+    @pytest.mark.parametrize("body", [{}, {"refresh_token": ""}])
+    def test_needs_a_refresh_token(self, body: dict[str, str], connect: Connect) -> None:
+        with connect(**ENTERPRISE) as client:
+            assert client.post(self.URL, json=body).status_code == 422
 
 
 class TestConnection:

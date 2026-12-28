@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode
 
 import httpx
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 from starlette.websockets import WebSocket
 
 from ai_login.config import get_settings
@@ -19,14 +19,14 @@ from ai_login.const.google import (
 from ai_login.models.domain.google_sign_in import GoogleSignInRequest
 from ai_login.models.domain.google_token import GoogleTokenResponse
 from ai_login.models.domain.mode import Mode
-from ai_login.models.domain.sign_in import Credentials, OAuthClient, OAuthConnection, Tokens
+from ai_login.models.domain.sign_in import Credentials, OAuthConnection, Tokens
 from ai_login.models.errors.google_error import GoogleErrorResponse
 from ai_login.models.errors.invalid_request import InvalidRequestError
 from ai_login.models.errors.sign_in_failed import SignInFailedError
 from ai_login.service.providers.base_oauth_provider import BaseOAuthProvider
 
 
-class GoogleProvider(BaseOAuthProvider[GoogleSignInRequest]):
+class GoogleProvider(BaseOAuthProvider):
     def __init__(self, http: httpx.AsyncClient) -> None:
         """Raises if the company's client or scopes are invalid, so the server does not start."""
         super().__init__()
@@ -34,18 +34,14 @@ class GoogleProvider(BaseOAuthProvider[GoogleSignInRequest]):
         self._redirect_uri = get_settings().google_callback_url
         self._company = self._company_request()
 
-    def start(self, connection_id: str, socket: WebSocket, request: GoogleSignInRequest | None) -> str:
-        if self.mode is Mode.ENTERPRISE and request:
-            raise InvalidRequestError("Enterprise mode: the server holds the OAuth client, send nothing")
-        chosen = self._company or (self._check(request) if request else None)
-        if chosen is None:
-            raise InvalidRequestError("Relay mode: send client_id, client_secret and scopes")
+    def start(self, connection_id: str, socket: WebSocket, message: str) -> str:
+        request = self._company or self._read_message(message)
         connection = OAuthConnection(
             state=connection_id,
             socket=socket,
-            client_id=chosen.client.client_id,
-            client_secret=chosen.client.client_secret,
-            scopes=chosen.scopes,
+            client_id=request.client_id,
+            client_secret=request.client_secret,
+            scopes=request.scopes,
         )
         self._connections[connection_id] = connection
         return self._auth_url(connection)
@@ -58,18 +54,41 @@ class GoogleProvider(BaseOAuthProvider[GoogleSignInRequest]):
             tokens=await self._exchange_code(connection, code),
         )
 
+    async def refresh(self, refresh_token: SecretStr) -> Tokens:
+        """Get a new access token with the company's client. Enterprise mode only."""
+        if self._company is None:
+            raise InvalidRequestError("Relay mode: renew the token directly with Google, with your own OAuth client")
+        data = {
+            "client_id": self._company.client_id,
+            "client_secret": self._company.client_secret.get_secret_value(),
+            "refresh_token": refresh_token.get_secret_value(),
+            "grant_type": "refresh_token",
+        }
+        return await self._request_tokens(data, self._company.scopes)
+
     def _company_request(self) -> GoogleSignInRequest | None:
         """The company's client and scopes, from the settings. None in relay mode."""
         google = get_settings().google
         if google is None:
             return None
-        client = OAuthClient(client_id=google.client_id, client_secret=google.client_secret)
-        return self._check(GoogleSignInRequest(client=client, scopes=google.scopes))
+        return self._check(
+            GoogleSignInRequest(client_id=google.client_id, client_secret=google.client_secret, scopes=google.scopes)
+        )
+
+    def _read_message(self, message: str) -> GoogleSignInRequest:
+        """Relay mode: the client and scopes sent by the agent."""
+        try:
+            return self._check(GoogleSignInRequest.model_validate_json(message))
+        except ValidationError as exc:
+            # Only the names of the wrong fields: the values can be secrets.
+            fields = {".".join(map(str, error["loc"])) for error in exc.errors()} - {""}
+            problem = f" (check: {', '.join(sorted(fields))})" if fields else ""
+            raise InvalidRequestError(f"Relay mode: send client_id, client_secret and scopes{problem}") from None
 
     def _check(self, request: GoogleSignInRequest) -> GoogleSignInRequest:
-        if not request.client.client_id.endswith(CLIENT_ID_SUFFIX):
+        if not request.client_id.endswith(CLIENT_ID_SUFFIX):
             raise InvalidRequestError("client_id is not a Google OAuth client id")
-        return GoogleSignInRequest(client=request.client, scopes=self._expand_scopes(request.scopes))
+        return request.model_copy(update={"scopes": self._expand_scopes(request.scopes)})
 
     @staticmethod
     def _expand_scopes(names: Iterable[str]) -> tuple[str, ...]:
@@ -108,12 +127,16 @@ class GoogleProvider(BaseOAuthProvider[GoogleSignInRequest]):
             "grant_type": "authorization_code",
             "redirect_uri": self._redirect_uri,
         }
+        return await self._request_tokens(data, connection.scopes)
+
+    async def _request_tokens(self, data: dict[str, str], scopes: tuple[str, ...]) -> Tokens:
+        """`scopes`: the ones requested, used if Google does not say which were granted."""
         try:
             response = await self._http.post(TOKEN_URL, data=data)
         except httpx.HTTPError:
             raise SignInFailedError("Google could not be reached") from None
         if response.status_code != 200:
-            raise SignInFailedError(f"Google refused the sign-in: {self._error_code(response)}")
+            raise SignInFailedError(f"Google refused the request: {self._error_code(response)}")
         try:
             token = GoogleTokenResponse.model_validate_json(response.content)
         except ValidationError:
@@ -123,7 +146,7 @@ class GoogleProvider(BaseOAuthProvider[GoogleSignInRequest]):
             refresh_token=token.refresh_token,
             expiry=datetime.now(UTC) + timedelta(seconds=token.expires_in),
             # The user may grant only some of the requested scopes.
-            scopes=connection.scopes if token.scope is None else tuple(token.scope.split()),
+            scopes=scopes if token.scope is None else tuple(token.scope.split()),
             token_uri=TOKEN_URL,
         )
 

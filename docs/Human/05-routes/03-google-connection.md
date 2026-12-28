@@ -47,7 +47,7 @@ Closing the socket cancels the sign-in, and its link stops working. To try again
 
 ## In the code
 
-`api/v1/google_connection.py` -> `service/providers/google_provider.py`. Messages are in
-`models/requests/google_connection.py` and `models/responses/google_connection.py`. Tested in `tests/test_sign_in.py`.
+`api/v1/google.py` -> `service/providers/google_provider.py`. Messages are in
+`models/domain/google_sign_in.py` and `models/responses/google_connection.py`. Tested in `tests/test_sign_in.py`.
 
 Previous: [Google callback address](02-google-callback-url.md) | Next: [Google callback](04-google-callback.md)

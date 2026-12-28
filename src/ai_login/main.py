@@ -3,17 +3,23 @@ from contextlib import asynccontextmanager
 
 import httpx
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
 from ai_login.api.const.google import router as google_router
 from ai_login.api.v1.router import router as v1_router
 from ai_login.config import get_settings
 from ai_login.const.google import HTTP_TIMEOUT
+from ai_login.models.errors.base import AppError
 from ai_login.service.providers.google_provider import GoogleProvider
 from ai_login.telemetry.logger import Log
 from ai_login.telemetry.setup import Telemetry
 
 log = Log.get_logger(__name__)
+
+
+async def handle_app_error(_: Request, exc: AppError) -> JSONResponse:
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
 
 def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
@@ -33,6 +39,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
 
     app = FastAPI(title=settings.service_name, lifespan=lifespan)
     app.state.google = google
+    app.exception_handler(AppError)(handle_app_error)
     app.include_router(v1_router)
     app.include_router(google_router)
     telemetry.instrument(app)

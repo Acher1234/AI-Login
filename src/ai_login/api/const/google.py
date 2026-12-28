@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Request, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
 
-from ai_login.api.agent_socket import AgentSocket
+from ai_login.api.utils.agent_socket import AgentSocket
 from ai_login.config import get_settings
 from ai_login.models.errors.base import AppError
 from ai_login.models.errors.link_expired import LinkExpiredError

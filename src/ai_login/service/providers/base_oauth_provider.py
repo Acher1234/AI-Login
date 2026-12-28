@@ -5,16 +5,15 @@ from starlette.websockets import WebSocket
 
 from ai_login.config import get_settings
 from ai_login.const.oauth import ERROR_CODE_PATTERN
-from ai_login.models.domain.sign_in import Credentials, OAuthConnection, SignInRequest
+from ai_login.models.domain.mode import Mode
+from ai_login.models.domain.sign_in import Credentials, OAuthConnection
+from ai_login.models.errors.invalid_request import InvalidRequestError
 from ai_login.models.errors.link_expired import LinkExpiredError
 from ai_login.models.errors.sign_in_failed import SignInFailedError
 
 
-class BaseOAuthProvider[RequestT: SignInRequest](ABC):
-    """What every provider shares: the waiting agents. Each provider implements `start` and `complete`.
-
-    `RequestT` is the provider's own SignInRequest.
-    """
+class BaseOAuthProvider(ABC):
+    """What every provider shares: the waiting agents. Each provider implements `start` and `complete`."""
 
     def __init__(self) -> None:
         self.mode = get_settings().mode
@@ -22,10 +21,10 @@ class BaseOAuthProvider[RequestT: SignInRequest](ABC):
         self._connections: dict[str, OAuthConnection] = {}
 
     @abstractmethod
-    def start(self, connection_id: str, socket: WebSocket, request: RequestT | None) -> str:
+    def start(self, connection_id: str, socket: WebSocket, message: str) -> str:
         """Save the connection and return the link for the user.
 
-        `request` is what the agent sent: required in relay mode, refused in enterprise mode.
+        `message` is what the agent sent in relay mode, not checked yet. Ignored in enterprise mode.
         """
 
     @abstractmethod
@@ -46,6 +45,14 @@ class BaseOAuthProvider[RequestT: SignInRequest](ABC):
     def cancel(self, connection_id: str) -> bool:
         """Forget the connection: its link stops working. False if a callback already took it."""
         return self._connections.pop(connection_id, None) is not None
+
+    def refuse_message(self, connection_id: str) -> None:
+        """The agent sent something after its link: cancel the sign-in and raise."""
+        if not self.cancel(connection_id):
+            return  # A callback already took the connection: it is the one that answers.
+        if self.mode is Mode.ENTERPRISE:
+            raise InvalidRequestError("Enterprise mode: the server holds the OAuth client, send nothing")
+        raise InvalidRequestError("The sign-in has already started: open a new connection for another one")
 
     @staticmethod
     def _check_callback(code: str, error: str) -> None:

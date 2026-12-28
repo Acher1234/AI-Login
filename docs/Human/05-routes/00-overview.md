@@ -9,9 +9,7 @@ with the version. Each route has its own page.
 | 2 | [`GET /api/google/get_google_callback`](02-google-callback-url.md) | administrator | Get the address to register with Google | Available |
 | 3 | [`WS /api/v1/google/create_new_connection`](03-google-connection.md) | agent | Start a sign-in and receive the credentials | Available |
 | 4 | [`GET /api/google/callback`](04-google-callback.md) | user's browser | Receive Google's answer | Available |
-| 5 | [`POST /api/v1/{provider}/refresh`](05-refresh.md) | agent | Renew access (enterprise only) | Planned |
-
-**A planned route returns `404` today**, and its details may change.
+| 5 | [`POST /api/v1/google/refresh`](05-refresh.md) | agent | Renew access (enterprise only) | Available |
 
 FastAPI also serves `/docs` and `/redoc` (interactive API docs) and `/openapi.json` (the API description).
 

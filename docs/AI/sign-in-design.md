@@ -1,6 +1,6 @@
 # Sign-in: design
 
-Implemented for Google, except refresh. HTTP and WebSocket contracts are in [routes.md](routes.md).
+Implemented for Google. HTTP and WebSocket contracts are in [routes.md](routes.md).
 
 ## Flow
 
@@ -19,10 +19,11 @@ answers the agent, so two answers can never be sent.
 | Mode | Agent sends | Agent receives | Refresh |
 |---|---|---|---|
 | `relay` (default) | its OAuth client + scopes | credentials with its client secret | agent to Google |
-| `enterprise` | nothing | tokens, no client secret | through AI-Login: **not implemented** |
+| `enterprise` | nothing | tokens, no client secret | through AI-Login: `GoogleProvider.refresh` |
 
 ## Invariants
 
+- Tokens are never stored, refresh token included. The agent keeps them and sends its refresh token to renew.
 - PKCE S256 on every flow.
 - `state` is random and single-use. The user sees it, so it never gives access to the result: only the socket that created
   the connection receives it.
@@ -38,10 +39,10 @@ answers the agent, so two answers can never be sent.
 
 | Responsibility | Place |
 |---|---|
-| WebSocket / Google routes / result page | `api/v1/google_connection.py` / `api/const/google.py` / `ui/` |
+| WebSocket / Google routes / result page | `api/v1/google.py` / `api/const/google.py` / `ui/` |
 | Waiting agents: take (single use), cancel | `BaseOAuthProvider` in `service/providers/base_oauth_provider.py` |
 | Mode rules, start, complete, auth link, code exchange / Google URLs and scopes | `GoogleProvider` in `service/providers/google_provider.py` / `const/google.py` |
-| Messages on the agent's socket | `api/agent_socket.py` |
+| Messages on the agent's socket | `api/utils/agent_socket.py` |
 | Domain errors with a status code | `models/errors/` |
 | Pending connections | `BaseOAuthProvider`, in memory |
 | Data shared by the layers | `models/domain/sign_in.py`, `models/domain/mode.py` |
@@ -51,7 +52,7 @@ An invalid company client or scope stops the server at startup, in `GoogleProvid
 ## Add a provider
 
 1. Create its request model, which inherits `SignInRequest`, in `models/domain/<provider>_sign_in.py`.
-   Then inherit `BaseOAuthProvider[<its request>]` and implement `start` and `complete`. Call `_check_callback` of the base in
+   Then inherit `BaseOAuthProvider` and implement `start` and `complete`. Call `_check_callback` of the base in
    `complete`: it cleans the `error` parameter.
 2. Create it in `main.py`, and store it in `app.state.<provider>`.
 3. Add its callback in `api/const/`, and its socket at `/api/v1/<provider>/create_new_connection`.

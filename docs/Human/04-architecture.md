@@ -49,6 +49,6 @@ There are two modes, chosen for the whole server with `AI_LOGIN_MODE`:
 | Who owns the OAuth client | the agent | the company running the server |
 | Who chooses the scopes | the agent | the company |
 | The agent receives | full credentials | tokens, never the client secret |
-| Renewing access | directly with Google | through AI-Login (planned) |
+| Renewing access | directly with Google | through AI-Login |
 
 Previous: [Configuration](03-configuration.md) | Next: [Routes](05-routes/00-overview.md)

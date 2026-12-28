@@ -25,8 +25,8 @@ any browser and the agent gets the credentials. No secret is ever pasted into a 
 ## Where we are
 
 Google sign-in works in relay and enterprise modes, on the layered base. Agents use one WebSocket,
-`/api/v1/google/create_new_connection`. Missing for milestone 1: the refresh route, without which an enterprise agent loses
-access when its token expires, and a test with a real Google client.
+`/api/v1/google/create_new_connection`. Missing for milestone 1: a test with a real
+Google client.
 
 ## Milestones
 
@@ -49,8 +49,8 @@ access when its token expires, and a test with a real Google client.
 5. Done: pending connections in memory, single use.
 6. Done: sign-in flow in `GoogleProvider`. Start, callback, credentials sent on the socket.
 7. Done: routes. `create_new_connection`, `get_google_callback` and the Google callback, with their tests and pages.
-8. Refresh route for enterprise mode.
-9. Try both modes with a real Google client.
+8. Done: refresh route for enterprise mode. The refresh token is never stored.
+9. Try both modes with a real Google client: [manual tests](docs/Human/08-manual-tests.md).
 
 The design is in [docs/AI/sign-in-design.md](docs/AI/sign-in-design.md).
 

@@ -1,7 +1,10 @@
+import asyncio
+
 from fastapi import WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 from starlette.websockets import WebSocketState
 
+from ai_login.config import get_settings
 from ai_login.models.errors.base import AppError
 from ai_login.models.responses.google_connection import ErrorMessage
 
@@ -15,6 +18,14 @@ class AgentSocket:
         if message["type"] == "websocket.disconnect":
             raise WebSocketDisconnect(message.get("code", 1005))
         return message.get("text") or ""
+
+    @classmethod
+    async def receive_first(cls, socket: WebSocket) -> str:
+        """Return an empty text if the agent sends nothing in time."""
+        try:
+            return await asyncio.wait_for(cls.receive(socket), get_settings().request_timeout)
+        except TimeoutError:
+            return ""
 
     @staticmethod
     async def send(socket: WebSocket, message: BaseModel) -> None:

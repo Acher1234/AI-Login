@@ -17,6 +17,8 @@
 - **PKCE** on every sign-in: a stolen code is useless without a second secret that stays on the server.
 - **A link works once**, and only while the agent stays connected.
 - **Credentials only go to the socket that asked for them.** Seeing the sign-in link does not give access to them.
+- **The refresh token is not kept.** The agent holds it and sends it to renew its access. In enterprise mode, a stolen one
+  can be used by anyone who reaches the server.
 - **Nothing on disk**: sign-ins stay in memory and are deleted once delivered or cancelled.
 
 ## Up to you

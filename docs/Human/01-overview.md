@@ -11,8 +11,7 @@ receive that. AI-Login receives it instead and passes the credentials to the age
 3. The user opens the link in any browser and accepts.
 4. AI-Login gives the credentials to the agent and forgets them.
 
-> **Current state.** Google sign-in is available. Renewing access in enterprise mode, and other providers, are not. See
-> [PLAN.md](../../PLAN.md).
+> **Current state.** Google sign-in is available, in both modes. Other providers are not. See [PLAN.md](../../PLAN.md).
 
 ## The path to follow
 
@@ -25,5 +24,6 @@ receive that. AI-Login receives it instead and passes the credentials to the age
 | 5 | [Routes](05-routes/00-overview.md) | what each route does |
 | 6 | [Security](06-security.md) | what is protected, and what is still missing |
 | 7 | [Development](07-development.md) | how to change it |
+| 8 | [Manual tests](08-manual-tests.md) | how to check it by hand, with a real Google sign-in |
 
 Next: [Getting started](02-getting-started.md)

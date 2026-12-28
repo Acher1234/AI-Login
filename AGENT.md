@@ -13,11 +13,12 @@ src/ai_login/
   api/           HTTP routes, one folder per version
     const/       routes whose address never changes, not versioned
       google.py  Google callback: its URL is registered with Google
-    agent_socket.py  AgentSocket: send, receive and refuse on the agent's WebSocket
+    utils/       helpers shared by the routes
+      agent_socket.py  AgentSocket: send, receive and refuse on the agent's WebSocket
     v1/
       router.py  groups the v1 routes under /api/v1
       health.py
-      google_connection.py  Google sign-in WebSocket
+      google.py  Google sign-in WebSocket, and refresh (enterprise mode only)
   const/         constants, one file per subject (google, oauth, telemetry, ui)
   service/       business logic
     providers/
@@ -44,6 +45,7 @@ tests/
 
 - Calls go one way: `api` -> `service` -> `dal`.
   - `api`: parse the request, call a service, return a response model. No business logic, no database access.
+  - A WebSocket route passes the raw message to the provider, which checks it.
   - `service`: all the logic. No FastAPI imports (`Request`, `HTTPException`, ...). Only exception: a provider keeps the agent's
     `WebSocket` in its `OAuthConnection`, but never sends on it: the routes do.
   - `dal`: the only layer that talks to the database.
@@ -58,6 +60,7 @@ tests/
 - Never define a constant in the middle of a file, nor in a class. A value someone may want to change is a setting in
   `config.py`; a fixed value goes in `const/`, in the file of its subject.
 - HTML shown to a user: one `.html` file per page in `ui/`, rendered with `Page.render("<name>")`. No HTML in Python.
+- Never store a token, refresh token included: the agent keeps it and sends it when needed.
 - New OAuth provider: a class that inherits `BaseOAuthProvider` in `service/providers/`, created in `main.py`. Its routes call it
   directly, with no service in between. It implements `start` and `complete`, and has its own request model that inherits
   `SignInRequest` (`GoogleSignInRequest`). What every provider shares goes in `BaseOAuthProvider`.
