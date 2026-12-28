@@ -5,13 +5,13 @@ Implemented for Google. HTTP and WebSocket contracts are in [routes.md](routes.m
 ## Flow
 
 1. Agent opens the WebSocket and gets a connection `id`. In relay mode it sends its client and scopes.
-2. `GoogleProvider.start` stores an `OAuthConnection` (`state` = connection `id`, socket, client, scopes, PKCE verifier) and
-   returns the link.
+2. `GoogleProvider.keep_connection` stores an `OAuthConnection` (`state` = connection `id`, socket, client, scopes, PKCE verifier).
+   `GoogleProvider.get_url` returns the message with the link.
 3. The route listens until the socket is closed. A message from the agent cancels the sign-in.
 4. Google redirects the browser to the callback. The callback takes the connection out, `GoogleProvider.complete` exchanges
    the code, and the callback sends the credentials on the connection's socket, then closes it.
 
-Whoever removes the connection from the provider (`take` in the callback, `cancel` in the socket route) is the one that
+Whoever removes the connection from the provider (`take` in the callback, `remove_connection` in the socket route) is the one that
 answers the agent, so two answers can never be sent.
 
 ## Modes, one per server (`AI_LOGIN_MODE`)
@@ -41,8 +41,8 @@ answers the agent, so two answers can never be sent.
 | Responsibility | Place |
 |---|---|
 | WebSocket / Google routes / result page | `api/v1/google.py` / `api/const/google.py` / `ui/` |
-| Waiting agents: take (single use), cancel | `BaseOAuthProvider` in `service/providers/base_oauth_provider.py` |
-| Mode rules, start, complete, auth link, code exchange / Google URLs and scopes | `GoogleProvider` in `service/providers/google_provider.py` / `const/google.py` |
+| Waiting agents: take (single use), remove | `BaseOAuthProvider` in `service/providers/base_oauth_provider.py` |
+| Mode rules, keep the connection, auth link, complete, code exchange / Google URLs and scopes | `GoogleProvider` in `service/providers/google_provider.py` / `const/google.py` |
 | Messages on the agent's socket | `api/utils/agent_socket.py` |
 | Domain errors with a status code | `models/errors/` |
 | Pending connections | `BaseOAuthProvider`, in memory |
@@ -53,7 +53,7 @@ An invalid company client or scope stops the server at startup, in `GoogleProvid
 ## Add a provider
 
 1. Create its request model, which inherits `SignInRequest`, in `models/domain/<provider>_sign_in.py`.
-   Then inherit `BaseOAuthProvider` and implement `start` and `complete`. Call `_check_callback` of the base in
+   Then inherit `BaseOAuthProvider[<its request>]` and implement `keep_connection`, `get_url` and `complete`. Call `_check_callback` of the base in
    `complete`: it cleans the `error` parameter.
 2. Create it in `main.py`, and store it in `app.state.<provider>`.
 3. Add its callback in `api/const/`, and its socket at `/api/v1/<provider>/create_new_connection`.

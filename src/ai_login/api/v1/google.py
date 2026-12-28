@@ -1,10 +1,12 @@
 from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
 
 from ai_login.api.utils.agent_socket import AgentSocket
+from ai_login.config import get_settings
+from ai_login.models.domain.google_sign_in import GoogleSignInRequest
 from ai_login.models.domain.mode import Mode
 from ai_login.models.errors.base import AppError
 from ai_login.models.requests.google_refresh import GoogleRefreshRequest
-from ai_login.models.responses.google_connection import AuthUrlMessage, ConnectedMessage
+from ai_login.models.responses.google_connection import ConnectedMessage
 from ai_login.models.responses.google_refresh import GoogleRefreshResponse
 from ai_login.service.providers.google_provider import GoogleProvider
 
@@ -20,18 +22,22 @@ async def create_new_connection(websocket: WebSocket) -> None:
         await websocket.accept()
         try:
             await AgentSocket.send(websocket, ConnectedMessage(id=connection_id, mode=google.mode))
-            message = await AgentSocket.receive_first(websocket) if google.mode is Mode.RELAY else ""
-            auth_url = google.start(connection_id, websocket, message)
-            await AgentSocket.send(websocket, AuthUrlMessage(id=connection_id, auth_url=auth_url))
+            bot_parameter = None
+            if google.mode is Mode.RELAY:
+                bot_parameter = await AgentSocket.receive(
+                    websocket, GoogleSignInRequest, get_settings().request_timeout
+                )
+            connection = google.keep_connection(connection_id, websocket, bot_parameter)
+            await AgentSocket.send(websocket, google.get_url(connection))
             while True:  # Until the socket is closed, by the agent or by the callback.
-                await AgentSocket.receive(websocket)
+                await AgentSocket.receive_message(websocket)
                 google.refuse_message(connection_id)
         except AppError as exc:
             await AgentSocket.refuse(websocket, connection_id, exc)
     except WebSocketDisconnect:
         pass  # The socket is closed: nothing left to do.
     finally:
-        google.cancel(connection_id)
+        google.remove_connection(connection_id)
 
 
 @router.post("/refresh")

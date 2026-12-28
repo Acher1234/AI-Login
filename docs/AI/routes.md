@@ -24,7 +24,8 @@ Built in, outside the prefix: `/docs`, `/redoc`, `/openapi.json`.
 - Server messages (`models/responses/google_connection.py`, `None` fields omitted): `connected` (`id`, `mode`),
   `auth_url` (`id`, `auth_url`), `done` (`id`, `provider`, `mode`, `credentials`), `error` (`id`, `error`).
 - Relay: the agent must send one `GoogleSignInRequest` (`client_id`, `client_secret`, `scopes`: 1 to 50) within
-  `Settings.request_timeout` (30 s). The route passes the raw text, `GoogleProvider.start` checks it.
+  `Settings.request_timeout` (30 s). `AgentSocket.receive` returns it as a model, `GoogleProvider.keep_connection`
+  checks the client and the scopes.
 - Enterprise: any message from the agent is an error, even after `auth_url`.
 - `credentials`: `type` (`authorized_user` in relay, `ai_login` in enterprise), `client_id`, `client_secret` (relay only),
   `refresh_token`, `token`, `expiry` (ISO 8601 UTC), `scopes` (granted, not requested), `token_uri`.

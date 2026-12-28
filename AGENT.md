@@ -22,7 +22,7 @@ src/ai_login/
   const/         constants, one file per subject (google, oauth, telemetry, ui)
   service/       business logic
     providers/
-      base_oauth_provider.py    BaseOAuthProvider: the waiting agents; `start` and `complete` are abstract
+      base_oauth_provider.py    BaseOAuthProvider: the waiting agents; `keep_connection`, `get_url`, `complete` are abstract
       google_provider.py  GoogleProvider(BaseOAuthProvider): Google sign-in, for both modes
   dal/           database access, empty for now
   models/
@@ -45,7 +45,7 @@ tests/
 
 - Calls go one way: `api` -> `service` -> `dal`.
   - `api`: parse the request, call a service, return a response model. No business logic, no database access.
-  - A WebSocket route passes the raw message to the provider, which checks it.
+  - A WebSocket route reads messages with `AgentSocket.receive(socket, Model, timeout)`, which returns the Pydantic model.
   - `service`: all the logic. No FastAPI imports (`Request`, `HTTPException`, ...). Only exception: a provider keeps the agent's
     `WebSocket` in its `OAuthConnection`, but never sends on it: the routes do.
   - `dal`: the only layer that talks to the database.
@@ -62,7 +62,7 @@ tests/
 - HTML shown to a user: one `.html` file per page in `ui/`, rendered with `Page.render("<name>")`. No HTML in Python.
 - Never store a token, refresh token included: the agent keeps it and sends it when needed.
 - New OAuth provider: a class that inherits `BaseOAuthProvider` in `service/providers/`, created in `main.py`. Its routes call it
-  directly, with no service in between. It implements `start` and `complete`, and has its own request model that inherits
+  directly, with no service in between. It implements `keep_connection`, `get_url` and `complete`, and has its own request model that inherits
   `SignInRequest` (`GoogleSignInRequest`). What every provider shares goes in `BaseOAuthProvider`.
 - Every model is a Pydantic `BaseModel`, in `models/`: never define one in a service or route file. No `model_config` in
   the models. No dataclasses, and no raw dicts between layers.

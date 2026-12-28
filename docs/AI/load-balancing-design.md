@@ -49,7 +49,7 @@ Google -------> worker B   receives the callback, publishes {code, error, reply 
 ## Steps
 
 1. Do the [manual tests](../Human/08-manual-tests.md) with a real Google client, before changing the flow.
-2. `ConnectionManager`: move the dictionary of `BaseOAuthProvider` into it (add, take once, cancel). No Redis, no visible
+2. `ConnectionManager`: move the dictionary of `BaseOAuthProvider` into it (add, take once, remove). No Redis, no visible
    change.
 3. Put the end of a sign-in (exchange, send to the agent, close) in one method, called by the callback route or by a
    Redis message. Today it is in `api/const/google.py`.

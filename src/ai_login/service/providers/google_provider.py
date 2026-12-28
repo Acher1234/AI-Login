@@ -23,10 +23,11 @@ from ai_login.models.domain.sign_in import Credentials, OAuthConnection, Tokens
 from ai_login.models.errors.google_error import GoogleErrorResponse
 from ai_login.models.errors.invalid_request import InvalidRequestError
 from ai_login.models.errors.sign_in_failed import SignInFailedError
+from ai_login.models.responses.google_connection import AuthUrlMessage
 from ai_login.service.providers.base_oauth_provider import BaseOAuthProvider
 
 
-class GoogleProvider(BaseOAuthProvider):
+class GoogleProvider(BaseOAuthProvider[GoogleSignInRequest]):
     def __init__(self, http: httpx.AsyncClient) -> None:
         """Raises if the company's client or scopes are invalid, so the server does not start."""
         super().__init__()
@@ -34,8 +35,12 @@ class GoogleProvider(BaseOAuthProvider):
         self._redirect_uri = get_settings().google_callback_url
         self._company = self._company_request()
 
-    def start(self, connection_id: str, socket: WebSocket, message: str) -> str:
-        request = self._company or self._read_message(message)
+    def keep_connection(
+        self, connection_id: str, socket: WebSocket, bot_parameter: GoogleSignInRequest | None
+    ) -> OAuthConnection:
+        request = self._company or (self._check(bot_parameter) if bot_parameter else None)
+        if request is None:
+            raise InvalidRequestError("Relay mode: send client_id, client_secret and scopes")
         connection = OAuthConnection(
             state=connection_id,
             socket=socket,
@@ -44,7 +49,22 @@ class GoogleProvider(BaseOAuthProvider):
             scopes=request.scopes,
         )
         self._connections[connection_id] = connection
-        return self._auth_url(connection)
+        return connection
+
+    def get_url(self, connection: OAuthConnection) -> AuthUrlMessage:
+        params = {
+            "client_id": connection.client_id,
+            "redirect_uri": self._redirect_uri,
+            "response_type": "code",
+            "scope": " ".join(connection.scopes),
+            "state": connection.state,
+            "code_challenge": connection.code_challenge,
+            "code_challenge_method": "S256",
+            # Both are needed to always get a refresh token.
+            "access_type": "offline",
+            "prompt": "consent",
+        }
+        return AuthUrlMessage(id=connection.state, auth_url=f"{AUTHORIZE_URL}?{urlencode(params)}")
 
     async def complete(self, connection: OAuthConnection, code: str, error: str) -> Credentials:
         self._check_callback(code, error)
@@ -75,16 +95,6 @@ class GoogleProvider(BaseOAuthProvider):
             GoogleSignInRequest(client_id=google.client_id, client_secret=google.client_secret, scopes=google.scopes)
         )
 
-    def _read_message(self, message: str) -> GoogleSignInRequest:
-        """Relay mode: the client and scopes sent by the agent."""
-        try:
-            return self._check(GoogleSignInRequest.model_validate_json(message))
-        except ValidationError as exc:
-            # Only the names of the wrong fields: the values can be secrets.
-            fields = {".".join(map(str, error["loc"])) for error in exc.errors()} - {""}
-            problem = f" (check: {', '.join(sorted(fields))})" if fields else ""
-            raise InvalidRequestError(f"Relay mode: send client_id, client_secret and scopes{problem}") from None
-
     def _check(self, request: GoogleSignInRequest) -> GoogleSignInRequest:
         if not request.client_id.endswith(CLIENT_ID_SUFFIX):
             raise InvalidRequestError("client_id is not a Google OAuth client id")
@@ -102,21 +112,6 @@ class GoogleProvider(BaseOAuthProvider):
             else:
                 raise InvalidRequestError(f"Unsupported Google scope: {name}")
         return tuple(sorted(scopes))
-
-    def _auth_url(self, connection: OAuthConnection) -> str:
-        params = {
-            "client_id": connection.client_id,
-            "redirect_uri": self._redirect_uri,
-            "response_type": "code",
-            "scope": " ".join(connection.scopes),
-            "state": connection.state,
-            "code_challenge": connection.code_challenge,
-            "code_challenge_method": "S256",
-            # Both are needed to always get a refresh token.
-            "access_type": "offline",
-            "prompt": "consent",
-        }
-        return f"{AUTHORIZE_URL}?{urlencode(params)}"
 
     async def _exchange_code(self, connection: OAuthConnection, code: str) -> Tokens:
         data = {

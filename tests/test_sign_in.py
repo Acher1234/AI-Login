@@ -136,7 +136,7 @@ class TestRelay:
     @pytest.mark.parametrize(
         ("text", "error"),
         [
-            ("", "send client_id, client_secret and scopes"),
+            ("", "send client_id, client_secret, scopes"),
             ("{}", "check: client_id, client_secret, scopes"),
             ('{"client_id": "x", "client_secret": "y", "scopes": ["drive"]}', "not a Google OAuth client id"),
             (
