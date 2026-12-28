@@ -10,8 +10,10 @@ request -> api -> service -> dal
 |---|---|
 | `api/` | HTTP and WebSocket: reads the request, calls a service, returns a response |
 | `service/` | The logic. Knows nothing about HTTP |
-| `dal/` | Data access: the pending sign-ins, in memory |
+| `dal/` | Data access. Empty for now |
 | `models/` | The shape of requests, responses, and the data shared by the layers |
+| `const/` | Fixed values, one file per subject |
+| `ui/` | The HTML pages shown to the user |
 | `telemetry/` | Logs and traces |
 | `config.py` | Settings |
 | `main.py` | Builds the application and starts the server |

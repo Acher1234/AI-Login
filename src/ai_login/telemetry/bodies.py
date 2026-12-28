@@ -3,6 +3,7 @@ from typing import Any
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from ai_login.const.telemetry import MAX_BODY_BYTES
 from ai_login.telemetry.logger import Log
 
 log = Log.get_logger(__name__)
@@ -11,14 +12,12 @@ log = Log.get_logger(__name__)
 class BodyMasker:
     """Describe a JSON body: every field name, but only the values of the chosen fields."""
 
-    MAX_BYTES = 64 * 1024
-
     def __init__(self, visible: frozenset[str]) -> None:
         self._visible = visible
 
     def describe(self, body: bytes) -> str:
-        if len(body) > self.MAX_BYTES:
-            return f"<over {self.MAX_BYTES} bytes>"
+        if len(body) > MAX_BODY_BYTES:
+            return f"<over {MAX_BODY_BYTES} bytes>"
         try:
             return json.dumps(self._mask(json.loads(body), ""))
         except (ValueError, RecursionError):
@@ -74,7 +73,7 @@ class BodyLogMiddleware:
 
     def _collect(self, label: str, buffer: bytearray, message: Message) -> None:
         """Join the chunks of a body, then log it. Keeps just enough to know that it is too big."""
-        room = BodyMasker.MAX_BYTES + 1 - len(buffer)
+        room = MAX_BODY_BYTES + 1 - len(buffer)
         buffer += message.get("body", b"")[:room]
         if not message.get("more_body", False):
             self._log(label, bytes(buffer))

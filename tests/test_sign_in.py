@@ -1,6 +1,9 @@
+import asyncio
 import base64
 import hashlib
-from collections.abc import Callable, Generator
+import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
@@ -11,11 +14,10 @@ from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketTestSession
 from starlette.websockets import WebSocketDisconnect
 
-from ai_login.api.v1 import connection
 from ai_login.main import create_app
-from ai_login.service.errors import InvalidRequestError
+from ai_login.models.errors.invalid_request import InvalidRequestError
 
-WS = "/api/v1/create_new_connection"
+WS = "/api/v1/google/create_new_connection"
 DRIVE = "https://www.googleapis.com/auth/drive"
 RELAY_REQUEST = {"client_id": "bot.apps.googleusercontent.com", "client_secret": "bot-secret", "scopes": ["drive"]}
 ENTERPRISE = {
@@ -35,14 +37,16 @@ class FakeGoogle:
     def __init__(self) -> None:
         self.forms: list[dict[str, str]] = []
 
-    def __call__(self, request: httpx.Request) -> httpx.Response:
+    async def __call__(self, request: httpx.Request) -> httpx.Response:
         form = {name: values[0] for name, values in parse_qs(request.content.decode()).items()}
         self.forms.append(form)
+        if form["code"] == "slow":
+            await asyncio.sleep(0.3)
         if form["code"] == "down":
             raise httpx.ConnectError("no network")
         if form["code"] == "odd":
             return httpx.Response(200, text="<html>")
-        if form["code"] != "good":
+        if form["code"] not in ("good", "slow"):
             return httpx.Response(400, json={"error": "invalid_grant"})
         return httpx.Response(200, json={"access_token": "at", "refresh_token": "rt", "expires_in": 3599})
 
@@ -96,7 +100,7 @@ class TestRelay:
             assert connected["mode"] == "relay"
             ws.send_json(RELAY_REQUEST)
             link = ws.receive_json()
-            assert (link["status"], link["id"], link["expires_in"]) == ("auth_url", connected["id"], 600)
+            assert (link["status"], link["id"]) == ("auth_url", connected["id"])
             params = query(link["auth_url"])
             assert params["client_id"] == RELAY_REQUEST["client_id"]
             assert params["redirect_uri"] == "http://localhost:8080/api/google/callback"
@@ -143,9 +147,8 @@ class TestRelay:
             ws.send_text(text)
             assert_refused(ws, 4400, error)
 
-    def test_refuses_silent_agent(self, connect: Connect, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(connection, "REQUEST_TIMEOUT", 0.05)
-        with connect() as client, client.websocket_connect(WS) as ws:
+    def test_refuses_silent_agent(self, connect: Connect) -> None:
+        with connect(AI_LOGIN_REQUEST_TIMEOUT="0.05") as client, client.websocket_connect(WS) as ws:
             ws.receive_json()
             assert_refused(ws, 4400, "send client_id, client_secret and scopes")
 
@@ -201,21 +204,6 @@ class TestEnterprise:
 
 
 class TestConnection:
-    @pytest.fixture
-    def client(self, connect: Connect) -> Generator[TestClient]:
-        with connect(AI_LOGIN_API_KEYS="key-a,key-b") as client:
-            yield client
-
-    @pytest.mark.parametrize("header", [None, "Bearer wrong", "Bearer é", "key-a", "Basic key-a"])
-    def test_refuses_bad_api_key(self, header: str | None, client: TestClient) -> None:
-        headers = {"Authorization": header.encode()} if header else {}
-        with client.websocket_connect(WS, headers=headers) as ws:
-            assert_refused(ws, 4401, "API key")
-
-    def test_accepts_api_key(self, client: TestClient) -> None:
-        with client.websocket_connect(WS, headers={"Authorization": "Bearer key-b"}) as ws:
-            assert ws.receive_json()["status"] == "connected"
-
     def test_link_works_once(self, connect: Connect, google: FakeGoogle) -> None:
         with connect() as client, client.websocket_connect(WS) as ws:
             params = {"state": query(start_relay(ws)["auth_url"])["state"], "code": "good"}
@@ -231,20 +219,22 @@ class TestConnection:
         assert "Link expired" in page.text
         assert google.forms == []
 
-    def test_expires(self, connect: Connect) -> None:
-        with connect(AI_LOGIN_SESSION_TTL="1") as client, client.websocket_connect(WS) as ws:
-            assert start_relay(ws)["status"] == "auth_url"
-            assert_refused(ws, 4408, "in time")
+    def test_agent_leaves_during_the_callback(self, connect: Connect) -> None:
+        with connect() as client, ThreadPoolExecutor() as pool:
+            with client.websocket_connect(WS) as ws:
+                params = {"state": query(start_relay(ws)["auth_url"])["state"], "code": "slow"}
+                page = pool.submit(client.get, "/api/google/callback", params=params)
+                time.sleep(0.1)
+            assert "no longer waiting" in page.result().text
 
-    def test_limits_pending_sign_ins(self, connect: Connect) -> None:
-        with connect(AI_LOGIN_MAX_SESSIONS="1") as client:
-            with client.websocket_connect(WS) as first, client.websocket_connect(WS) as second:
-                assert start_relay(first)["status"] == "auth_url"
-                second.receive_json()
-                second.send_json(RELAY_REQUEST)
-                assert_refused(second, 4503, "Too many")
-            with client.websocket_connect(WS) as third:
-                assert start_relay(third)["status"] == "auth_url"
+    def test_ignores_message_during_the_callback(self, connect: Connect) -> None:
+        with connect() as client, ThreadPoolExecutor() as pool, client.websocket_connect(WS) as ws:
+            params = {"state": query(start_relay(ws)["auth_url"])["state"], "code": "slow"}
+            page = pool.submit(client.get, "/api/google/callback", params=params)
+            time.sleep(0.1)
+            ws.send_json(RELAY_REQUEST)
+            assert ws.receive_json()["status"] == "done"
+            assert "Signed in" in page.result().text
 
     def test_refuses_second_message(self, connect: Connect) -> None:
         with connect() as client, client.websocket_connect(WS) as ws:

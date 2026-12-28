@@ -42,15 +42,15 @@ Read this first. Code is the source of truth; if a page disagrees with it, trust
 | `log_level` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` | `INFO` |
 | `otlp_endpoint` | `str` or `None` | `None` (console logs only, traces not exported) |
 | `logs_body` | `bool`, read from `LOGS_BODY` (no prefix) | `True`, but off when `otlp_endpoint` is set. Explicit `true` with `otlp_endpoint`: startup error |
-| `log_body_fields` | `frozenset[str]`, comma-separated in the environment | empty. A secret name (`_SECRET_FIELDS` in `config.py`): startup error |
+| `log_body_fields` | `frozenset[str]`, comma-separated in the environment | empty. A secret name (`SECRET_FIELDS` in `const/telemetry.py`): startup error |
 | `mode` | `Mode` enum (`models/domain/mode.py`): `relay`, `enterprise` | `relay`. One mode for the whole server |
 | `public_url` | `str`, https or http on localhost, no trailing slash | `http://localhost:8080` |
-| `api_keys` | `frozenset[SecretStr]`, comma-separated | empty = open. Empty in enterprise mode: warning at startup |
-| `session_ttl`, `max_sessions` | `int` > 0 | `600`, `1000` |
-| `google` | `GoogleSettings` (`client_id`, `client_secret: SecretStr`, `scopes`, optional `redirect_url`) or `None`, from `AI_LOGIN_GOOGLE_*` | `None`. Required in enterprise mode, startup error in relay mode |
+| `request_timeout` | `float` > 0, seconds | `30`. Relay mode: wait for the agent's client |
+| `google` | `GoogleSettings` (`client_id`, `client_secret: SecretStr`, `scopes`) or `None`, from `AI_LOGIN_GOOGLE_*` | `None`. Required in enterprise mode, startup error in relay mode |
 
 ## Pitfalls
 
+- `dal/` contains only `.gitkeep`. Remove it when adding the first file.
 - Query strings are removed from every log message and from the URL attributes of request spans by
   `telemetry/redaction.py`; `tests/test_telemetry.py` proves it on a real server, HTTP and WebSocket. Not covered: log
   `extra` attributes, exception tracebacks, and secrets in the path. Never put a secret there.
@@ -59,8 +59,8 @@ Read this first. Code is the source of truth; if a page disagrees with it, trust
   `AI_LOGIN_LOG_LEVEL=DEBUG` (at `DEBUG` they log raw traffic). Do not log a body or a header from app code.
 - `Settings.body_logs_enabled` (on by default) adds `BodyLogMiddleware` (`telemetry/bodies.py`): HTTP bodies and WebSocket messages at `INFO`, values
   masked unless their exact dotted path is in `log_body_fields`. List items use the path of the list. Field names are
-  always visible. Outgoing calls to providers are not covered. New secret field: add its name to `_SECRET_FIELDS`.
+  always visible. Outgoing calls to providers are not covered. New secret field: add its name to `SECRET_FIELDS`.
 - At `INFO`, `httpx` logs the URL of each outgoing request, without its query. Still send secrets in the body, never in the URL.
-- Services raise `AppError` subclasses (`service/errors.py`), never `HTTPException`. The WebSocket and the callback catch
+- Services raise `AppError` subclasses (`models/errors/`), never `HTTPException`. The WebSocket and the callback catch
   them; there is no global handler yet. The first JSON route that can fail must add one in `main.py`.
 - `create_app(transport=...)` replaces the calls to Google in tests, see `tests/test_sign_in.py`.

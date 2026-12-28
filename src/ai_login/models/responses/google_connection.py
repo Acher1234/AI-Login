@@ -1,4 +1,4 @@
-"""Messages sent on the connection WebSocket, in this order: connected, auth_url, then done or error."""
+"""Messages sent on the Google connection WebSocket, in this order: connected, auth_url, then done or error."""
 
 from datetime import datetime
 from typing import Literal, Self
@@ -19,7 +19,6 @@ class AuthUrlMessage(BaseModel):
     status: Literal["auth_url"] = "auth_url"
     id: str
     auth_url: str
-    expires_in: int
 
 
 class CredentialsResponse(BaseModel):

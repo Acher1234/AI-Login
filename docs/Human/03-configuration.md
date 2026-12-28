@@ -14,9 +14,7 @@ variable wins over `.env`. Restart the server after a change.
 | `AI_LOGIN_LOG_BODY_FIELDS` | empty | Fields whose value is shown in these logs, separated by commas |
 | `AI_LOGIN_MODE` | `relay` | `relay`: each agent sends its own OAuth client. `enterprise`: the server holds the company's client |
 | `AI_LOGIN_PUBLIC_URL` | `http://localhost:8080` | Address of this server as seen from outside. HTTPS is required, except on localhost |
-| `AI_LOGIN_API_KEYS` | empty | Keys accepted from agents, separated by commas. Empty: no key needed |
-| `AI_LOGIN_SESSION_TTL` | `600` | How long a sign-in stays valid, in seconds |
-| `AI_LOGIN_MAX_SESSIONS` | `1000` | How many sign-ins can be pending at once |
+| `AI_LOGIN_REQUEST_TIMEOUT` | `30` | Relay mode: seconds an agent has to send its OAuth client |
 
 An invalid value, such as an unknown log level, stops the server at startup with a message naming the setting. An unknown
 `AI_LOGIN_` variable is ignored, so check the spelling if a setting seems to have no effect.
@@ -28,9 +26,8 @@ An invalid value, such as an unknown log level, stops the server at startup with
 | `AI_LOGIN_GOOGLE_CLIENT_ID` | The company's OAuth client, of type "Web application" |
 | `AI_LOGIN_GOOGLE_CLIENT_SECRET` | Its secret |
 | `AI_LOGIN_GOOGLE_SCOPES` | What agents may access, separated by commas: `gmail,calendar` or full scopes |
-| `AI_LOGIN_GOOGLE_REDIRECT_URL` | Optional: the callback address, only if a proxy changes its path |
 
-With `AI_LOGIN_MODE=enterprise`, the first three are required. In `relay` mode, the server refuses to start if one is set.
+With `AI_LOGIN_MODE=enterprise`, all three are required. In `relay` mode, the server refuses to start if one is set.
 
 In the Google Cloud console, add this redirect URI to the client: `<AI_LOGIN_PUBLIC_URL>/api/google/callback`.
 
@@ -50,7 +47,7 @@ AI_LOGIN_LOG_BODY_FIELDS=scopes,client_id uv run ai-login
 Every field name is logged, but a value is replaced by its type, and its length for text, unless you listed the field:
 
 ```
-WebSocket /api/v1/create_new_connection received body: {"client_id": "my-app", "client_secret": "<str:6>", "scopes": ["gmail"]}
+WebSocket /api/v1/google/create_new_connection received body: {"client_id": "my-app", "client_secret": "<str:6>", "scopes": ["gmail"]}
 ```
 
 - Start with an empty list, look at the names, then add the ones you need. Use dots for a nested field.

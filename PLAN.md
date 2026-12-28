@@ -13,7 +13,7 @@ any browser and the agent gets the credentials. No secret is ever pasted into a 
 
 - An agent signs a user in with one WebSocket and no browser on its side.
 - A company can run it with its own OAuth clients and scopes. Agents never see the client secret.
-- Adding a provider takes one module and one registry line, with no change to the core.
+- Adding a provider takes a class that inherits `BaseOAuthProvider`, its settings and its routes, with no change to the base.
 - Nothing sensitive is persisted or logged by default.
 
 ## Non-goals
@@ -25,7 +25,7 @@ any browser and the agent gets the credentials. No secret is ever pasted into a 
 ## Where we are
 
 Google sign-in works in relay and enterprise modes, on the layered base. Agents use one WebSocket,
-`/api/v1/create_new_connection`. Missing for milestone 1: the refresh route, without which an enterprise agent loses
+`/api/v1/google/create_new_connection`. Missing for milestone 1: the refresh route, without which an enterprise agent loses
 access when its token expires, and a test with a real Google client.
 
 ## Milestones
@@ -43,11 +43,11 @@ access when its token expires, and a test with a real Google client.
 
 1. Done: query strings are removed from logs and traces, with a test that proves it.
 2. Done: masked body logs (`LOGS_BODY`, on by default), with a setting to choose the visible fields.
-3. Done: settings. Mode, public URL, API keys, session lifetime and cap, Google client and scopes. An invalid
+3. Done: settings. Mode, public URL, Google client and scopes. An invalid
    combination fails at startup.
-4. Done: Google provider. The provider contract and registry come with the second provider.
-5. Done: in-memory session store. Single use, expiry, cap.
-6. Done: sign-in service. Create, complete, wait.
+4. Done: `BaseOAuthProvider`, with what providers share, and `GoogleProvider`.
+5. Done: pending connections in memory, single use.
+6. Done: sign-in flow in `GoogleProvider`. Start, callback, credentials sent on the socket.
 7. Done: routes. `create_new_connection`, `get_google_callback` and the Google callback, with their tests and pages.
 8. Refresh route for enterprise mode.
 9. Try both modes with a real Google client.

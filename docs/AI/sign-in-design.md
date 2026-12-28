@@ -5,11 +5,14 @@ Implemented for Google, except refresh. HTTP and WebSocket contracts are in [rou
 ## Flow
 
 1. Agent opens the WebSocket and gets a connection `id`. In relay mode it sends its client and scopes.
-2. `SignInService.start` stores a `SignInSession` (`id` = OAuth `state`, client, scopes, PKCE verifier) and returns the link.
-3. The route waits for the result and watches the socket at the same time.
-4. Google redirects the browser to the callback. `SignInService.complete` claims the session, exchanges the code and
-   finishes the session, which wakes the socket.
-5. The route sends the credentials. Whatever happened, it drops the session.
+2. `GoogleProvider.start` stores an `OAuthConnection` (`state` = connection `id`, socket, client, scopes, PKCE verifier) and
+   returns the link.
+3. The route listens until the socket is closed. A message from the agent cancels the sign-in.
+4. Google redirects the browser to the callback. The callback takes the connection out, `GoogleProvider.complete` exchanges
+   the code, and the callback sends the credentials on the connection's socket, then closes it.
+
+Whoever removes the connection from the provider (`take` in the callback, `cancel` in the socket route) is the one that
+answers the agent, so two answers can never be sent.
 
 ## Modes, one per server (`AI_LOGIN_MODE`)
 
@@ -23,10 +26,10 @@ Implemented for Google, except refresh. HTTP and WebSocket contracts are in [rou
 - PKCE S256 on every flow.
 - `state` is random and single-use. The user sees it, so it never gives access to the result: only the socket that created
   the connection receives it.
-- `SessionDal.claim` removes the client secret and the verifier from the store: they are gone whether the exchange
-  succeeds or not.
-- API keys are compared in constant time.
-- Sessions expire through an event loop timer (`session_ttl`), are capped (`max_sessions`) and are never persisted.
+- `take` removes the connection, with its client secret and verifier, from memory before the exchange: a callback works
+  once.
+- A connection lives as long as its socket: no expiry and no cap. uvicorn pings the socket, so a dead agent is noticed.
+- Connections are never persisted.
 - `AppError.detail` is shown to agents and users: no code, token or client secret in it.
 - `include_granted_scopes` is not sent: Google would return scopes granted earlier, beyond the ones requested.
 - In-memory state means one uvicorn worker. Several workers need a shared store (milestone 4).
@@ -35,19 +38,24 @@ Implemented for Google, except refresh. HTTP and WebSocket contracts are in [rou
 
 | Responsibility | Place |
 |---|---|
-| WebSocket / Google routes / result page | `api/v1/connection.py` / `api/google.py` / `api/pages.py` |
-| Mode rules, create, complete, wait | `service/sign_in.py` |
-| Google URLs, scopes, code exchange | `service/providers/google.py` |
-| Domain errors with a status code | `service/errors.py` |
-| Pending sessions | `dal/sessions.py` |
+| WebSocket / Google routes / result page | `api/v1/google_connection.py` / `api/const/google.py` / `ui/` |
+| Waiting agents: take (single use), cancel | `BaseOAuthProvider` in `service/providers/base_oauth_provider.py` |
+| Mode rules, start, complete, auth link, code exchange / Google URLs and scopes | `GoogleProvider` in `service/providers/google_provider.py` / `const/google.py` |
+| Messages on the agent's socket | `api/agent_socket.py` |
+| Domain errors with a status code | `models/errors/` |
+| Pending connections | `BaseOAuthProvider`, in memory |
 | Data shared by the layers | `models/domain/sign_in.py`, `models/domain/mode.py` |
 
-An invalid company client or scope stops the server at startup, in `SignInService.__init__`.
+An invalid company client or scope stops the server at startup, in `GoogleProvider.__init__`.
 
-## Second provider
+## Add a provider
 
-`SignInService` uses `GoogleProvider` directly: there is no provider contract or registry yet. Extract them when adding
-the second provider, when what differs is known. `create_new_connection` will then need to say which provider it is for.
+1. Create its request model, which inherits `SignInRequest`, in `models/domain/<provider>_sign_in.py`.
+   Then inherit `BaseOAuthProvider[<its request>]` and implement `start` and `complete`. Call `_check_callback` of the base in
+   `complete`: it cleans the `error` parameter.
+2. Create it in `main.py`, and store it in `app.state.<provider>`.
+3. Add its callback in `api/const/`, and its socket at `/api/v1/<provider>/create_new_connection`.
+4. Add its settings, required in enterprise mode only, and its constants in `const/<provider>.py`.
 
 Google: web clients only, id ending in `.apps.googleusercontent.com`; `access_type=offline` and `prompt=consent`, to
 always get a refresh token.

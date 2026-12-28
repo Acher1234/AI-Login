@@ -25,13 +25,12 @@ class TestSettings:
         assert settings.google is None
 
     def test_enterprise(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        settings = self.load(monkeypatch, {**ENTERPRISE, "AI_LOGIN_API_KEYS": "a, b"})
+        settings = self.load(monkeypatch, ENTERPRISE)
         assert settings.mode is Mode.ENTERPRISE
         assert settings.google is not None
         assert settings.google.client_id == "company.apps.googleusercontent.com"
         assert settings.google.client_secret.get_secret_value() == "hidden-value"
         assert settings.google.scopes == ("gmail", "calendar")
-        assert {key.get_secret_value() for key in settings.api_keys} == {"a", "b"}
         assert "hidden-value" not in repr(settings)
 
     @pytest.mark.parametrize(
@@ -42,8 +41,6 @@ class TestSettings:
             ({**ENTERPRISE, "AI_LOGIN_GOOGLE_CLIENT_SECRET": ""}, "google.client_secret"),
             ({**ENTERPRISE, "AI_LOGIN_GOOGLE_SCOPES": ""}, "google.scopes"),
             (GOOGLE, "enterprise mode only"),
-            ({"AI_LOGIN_SESSION_TTL": "0"}, "session_ttl"),
-            ({"AI_LOGIN_MAX_SESSIONS": "0"}, "max_sessions"),
         ],
     )
     def test_rejects(self, env: dict[str, str], message: str, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -54,8 +51,6 @@ class TestSettings:
     def test_google_callback_url(self, monkeypatch: pytest.MonkeyPatch) -> None:
         env = {**ENTERPRISE, "AI_LOGIN_PUBLIC_URL": "https://login.example.com/"}
         assert self.load(monkeypatch, env).google_callback_url == "https://login.example.com/api/google/callback"
-        env["AI_LOGIN_GOOGLE_REDIRECT_URL"] = "https://proxy.example.com/google"
-        assert self.load(monkeypatch, env).google_callback_url == "https://proxy.example.com/google"
 
     @pytest.mark.parametrize("url", ["https://login.example.com/", "http://localhost:8080", "http://127.0.0.1:9000"])
     def test_accepts_public_url(self, url: str, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -7,7 +7,8 @@ from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.instrumentation.logging.handler import LoggingHandler
 from opentelemetry.sdk.resources import SERVICE_NAME, Resource
 
-from ai_login.config import Settings
+from ai_login.config import get_settings
+from ai_login.const.telemetry import WIRE_LOGGERS
 from ai_login.telemetry.bodies import BodyLogMiddleware
 from ai_login.telemetry.logger import Log
 from ai_login.telemetry.redaction import UrlRedactor
@@ -15,10 +16,8 @@ from ai_login.telemetry.traces import Trace
 
 
 class Telemetry:
-    # At DEBUG these libraries log raw traffic: headers, API keys and WebSocket messages.
-    _WIRE_LOGGERS = ("uvicorn.error", "websockets", "httpcore", "urllib3")
-
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self) -> None:
+        settings = get_settings()
         resource = Resource.create({SERVICE_NAME: settings.service_name})
         self._level = settings.log_level
         self._log_bodies = settings.body_logs_enabled
@@ -45,7 +44,7 @@ class Telemetry:
         root = logging.getLogger()
         root.setLevel(self._level)
         root.addHandler(self._handler)
-        for name in self._WIRE_LOGGERS:
+        for name in WIRE_LOGGERS:
             logging.getLogger(name).setLevel(max(root.level, logging.INFO))
 
     def shutdown(self) -> None:

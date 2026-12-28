@@ -19,13 +19,13 @@ Google: see [Google callback address](02-google-callback-url.md).
 |---|---|---|
 | Signed in | `200` | Done, the tab can be closed |
 | Sign-in failed | `400` | The user refused, or Google did not accept the code |
-| Link expired | `400` | The link was already used, is too old, or the agent left: ask for a new one |
+| Link expired | `400` | The link was already used, or the agent left: ask for a new one |
 
 Credentials are never shown on the page. They only go to the waiting agent.
 
 ## In the code
 
-`api/google.py` -> `service/sign_in.py` -> `service/providers/google.py`. The page is in `api/pages.py`. Tested in
+`api/const/google.py` -> `service/providers/google_provider.py`. The pages are in `ui/`. Tested in
 `tests/test_sign_in.py`.
 
-Previous: [Create a connection](03-create-connection.md) | Next: [Refresh](05-refresh.md)
+Previous: [Create a Google connection](03-google-connection.md) | Next: [Refresh](05-refresh.md)

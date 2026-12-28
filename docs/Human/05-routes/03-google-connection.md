@@ -1,17 +1,17 @@
-# Create a connection: `WS /api/v1/create_new_connection`
+# Create a Google connection: `WS /api/v1/google/create_new_connection`
 
 **Status: Available**
 
 A WebSocket, which is a connection that stays open. The agent opens one for each sign-in and keeps it open until it
-receives the credentials. If the server has API keys, the agent sends one in the header `Authorization: Bearer <key>`.
+receives the credentials.
 
 ## The exchange
 
 | # | Who | Message |
 |---|---|---|
 | 1 | server | `{"status": "connected", "id": "...", "mode": "relay"}` |
-| 2 | agent, **relay mode only**, within 30 seconds | `{"client_id": "...", "client_secret": "...", "scopes": ["gmail"]}` |
-| 3 | server | `{"status": "auth_url", "id": "...", "auth_url": "https://accounts.google.com/...", "expires_in": 600}` |
+| 2 | agent, **relay mode only**, within 30 seconds (`AI_LOGIN_REQUEST_TIMEOUT`) | `{"client_id": "...", "client_secret": "...", "scopes": ["gmail"]}` |
+| 3 | server | `{"status": "auth_url", "id": "...", "auth_url": "https://accounts.google.com/..."}` |
 | 4 | server, once the user has signed in | `{"status": "done", "id": "...", "provider": "google", "mode": "relay", "credentials": {...}}` |
 
 The agent sends `auth_url` to the user at step 3. The server closes the socket after step 4.
@@ -41,16 +41,13 @@ The server sends `{"status": "error", "id": "...", "error": "..."}`, then closes
 | Close code | When |
 |---|---|
 | `4400` | Relay mode: nothing sent, or a wrong client or scope. Enterprise mode: the agent sent something |
-| `4401` | Missing or wrong API key |
-| `4408` | The user did not finish in time |
 | `4502` | The user refused, or Google returned an error |
-| `4503` | Too many sign-ins in progress: try again later |
 
 Closing the socket cancels the sign-in, and its link stops working. To try again, open a new connection.
 
 ## In the code
 
-`api/v1/connection.py` -> `service/sign_in.py` -> `service/providers/google.py` and `dal/sessions.py`. Messages are in
-`models/requests/connection.py` and `models/responses/connection.py`. Tested in `tests/test_sign_in.py`.
+`api/v1/google_connection.py` -> `service/providers/google_provider.py`. Messages are in
+`models/requests/google_connection.py` and `models/responses/google_connection.py`. Tested in `tests/test_sign_in.py`.
 
 Previous: [Google callback address](02-google-callback-url.md) | Next: [Google callback](04-google-callback.md)

@@ -8,7 +8,6 @@ from pydantic import (
     AfterValidator,
     BaseModel,
     BeforeValidator,
-    ConfigDict,
     Field,
     SecretStr,
     StringConstraints,
@@ -17,24 +16,8 @@ from pydantic import (
 )
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from ai_login.const.telemetry import SECRET_FIELDS
 from ai_login.models.domain.mode import Mode
-
-# Values that are never logged, whatever the settings say. Compared without case, `_` and `-`.
-_SECRET_FIELDS = frozenset(
-    {
-        "accesstoken",
-        "apikey",
-        "authorization",
-        "clientsecret",
-        "code",
-        "codeverifier",
-        "idtoken",
-        "password",
-        "refreshtoken",
-        "token",
-        "wstoken",
-    }
-)
 
 
 def _split(value: Any) -> Any:
@@ -62,14 +45,10 @@ _CommaSeparated = (NoDecode, BeforeValidator(_split))
 class GoogleSettings(BaseModel):
     """The company's Google client, from AI_LOGIN_GOOGLE_*. Enterprise mode only."""
 
-    model_config = ConfigDict(frozen=True, hide_input_in_errors=True)
-
     client_id: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
     client_secret: Annotated[SecretStr, Field(min_length=1)]
     # Short names (gmail) or full scopes.
     scopes: Annotated[tuple[str, ...], *_CommaSeparated, Field(min_length=1)]
-    # Only if a proxy changes the callback path. Default: <public_url>/api/google/callback
-    redirect_url: _PublicUrl | None = None
 
 
 class Settings(BaseSettings):
@@ -100,17 +79,15 @@ class Settings(BaseSettings):
     mode: Mode = Mode.RELAY
     # Base of the redirect and WebSocket URLs, as seen by the user's browser and the agents.
     public_url: _PublicUrl = "http://localhost:8080"
-    # Keys accepted from agents. Empty = open.
-    api_keys: Annotated[frozenset[SecretStr], *_CommaSeparated] = frozenset()
-    session_ttl: Annotated[int, Field(gt=0, description="Seconds")] = 600
-    max_sessions: Annotated[int, Field(gt=0)] = 1000
+    # Relay mode: seconds an agent has to send its OAuth client.
+    request_timeout: Annotated[float, Field(gt=0)] = 30.0
     google: GoogleSettings | None = None
 
     @field_validator("log_body_fields")
     @classmethod
     def _reject_secret_fields(cls, value: frozenset[str]) -> frozenset[str]:
         for path in sorted(value):
-            if path.rsplit(".", 1)[-1].lower().replace("_", "").replace("-", "") in _SECRET_FIELDS:
+            if path.rsplit(".", 1)[-1].lower().replace("_", "").replace("-", "") in SECRET_FIELDS:
                 raise ValueError(f"{path} is a secret and cannot be logged")
         return value
 
@@ -131,8 +108,6 @@ class Settings(BaseSettings):
     @property
     def google_callback_url(self) -> str:
         """The redirect URI to register on the Google OAuth client."""
-        if self.google and self.google.redirect_url:
-            return self.google.redirect_url
         return f"{self.public_url}/api/google/callback"
 
     @property
