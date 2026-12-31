@@ -28,6 +28,33 @@ then `Enter`, to send it. `Ctrl+D` closes the socket.
 uv run python -m websockets ws://localhost:8080/api/v1/google/create_new_connection
 ```
 
+### With Docker Compose
+
+The simplest way to run the server for Part B, in either mode. Create your own file once:
+
+```bash
+cp docker-compose.example.yml docker-compose.yml
+```
+
+Git ignores `docker-compose.yml`, so it can hold your Google client. Never put a secret in `docker-compose.example.yml`.
+For enterprise mode, edit these values of the `enterprise` service:
+
+| Variable | Value |
+|---|---|
+| `AI_LOGIN_GOOGLE_CLIENT_ID` | Your client ID, from B0 |
+| `AI_LOGIN_GOOGLE_CLIENT_SECRET` | Your client secret, from B0 |
+| `AI_LOGIN_GOOGLE_SCOPES` | `calendar`, enough for these tests |
+
+Relay mode needs no change: the agent sends its client on the WebSocket. Then, in terminal 1, start one mode:
+
+```bash
+docker compose up --build relay
+docker compose up --build enterprise
+```
+
+Run one at a time: both use port 8080, the one in the redirect URI registered with Google. Stop with `Ctrl+C`.
+Parts A and C change settings for one run, so they use `uv run ai-login`.
+
 ## Part A: without Google
 
 ### A1. The server starts
@@ -122,7 +149,8 @@ In the [Google Cloud console](https://console.cloud.google.com/):
 
 ### B1. Relay mode: a full sign-in
 
-Terminal 1: `uv run ai-login`. Terminal 2: open the WebSocket and send this on one line, with your values:
+Terminal 1: `docker compose up --build relay`, or `uv run ai-login`. Terminal 2: open the WebSocket and send this on one
+line, with your values:
 
 ```json
 {"client_id": "YOUR_ID.apps.googleusercontent.com", "client_secret": "YOUR_SECRET", "scopes": ["calendar"]}
@@ -190,7 +218,7 @@ Open two WebSockets in two terminals, and send your client in both. Sign in with
 
 ### B8. Enterprise mode: a full sign-in
 
-Put your client in `.env`, which Git ignores:
+With Docker Compose, put your client in `docker-compose.yml`. Without it, put it in `.env`, which Git also ignores:
 
 ```bash
 AI_LOGIN_MODE=enterprise
@@ -199,7 +227,8 @@ AI_LOGIN_GOOGLE_CLIENT_SECRET=YOUR_SECRET
 AI_LOGIN_GOOGLE_SCOPES=calendar
 ```
 
-Terminal 1: `uv run ai-login`. Terminal 2: open the WebSocket, send nothing, then sign in with the link.
+Terminal 1: `docker compose up --build enterprise`, or `uv run ai-login`. Terminal 2: open the WebSocket, send nothing, then
+sign in with the link.
 
 - [ ] `"status":"done"` arrives with `token`, `refresh_token` and `"type":"ai_login"`
 - [ ] There is **no** `client_secret` in the message
@@ -212,6 +241,13 @@ Same server as B8. Paste the `refresh_token` of B8:
 read -rs REFRESH_TOKEN
 curl -X POST http://localhost:8080/api/v1/google/refresh \
   -H 'Content-Type: application/json' -d "{\"refresh_token\": \"$REFRESH_TOKEN\"}"
+```
+
+Or, without `read`, replace `{REFRESH_TOKEN}` by hand, braces included. The token then stays in the shell history:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/google/refresh \
+  -H 'Content-Type: application/json' -d "{\"refresh_token\": \"{REFRESH_TOKEN}\"}"
 ```
 
 - [ ] The answer has a new `token`, an `expiry` about one hour later, and `scopes`
@@ -259,7 +295,8 @@ docker run --rm -p 8080:8080 ai-login
 
 ## After the tests
 
-- Remove your client from `.env` if you no longer need it.
+- Remove your client from `docker-compose.yml` and `.env` if you no longer need it.
+- Remove the containers: `docker compose --profile '*' down`.
 - Close the terminals: they still show tokens.
 - If a secret was shared by mistake, reset it in the Google Cloud console.
 

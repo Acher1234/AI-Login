@@ -1,0 +1,26 @@
+services:
+  relay:
+    build: .
+    image: ai-login
+    ports:
+      - "127.0.0.1:8080:8080"
+    profiles: [relay]
+    environment:
+      AI_LOGIN_PUBLIC_URL: http://localhost:8080
+      AI_LOGIN_LOG_LEVEL: INFO
+      AI_LOGIN_MODE: relay
+      AI_LOGIN_REQUEST_TIMEOUT: "30"
+
+  enterprise:
+    build: .
+    image: ai-login
+    ports:
+      - "127.0.0.1:8080:8080"
+    profiles: [enterprise]
+    environment:
+      AI_LOGIN_PUBLIC_URL: http://localhost:8080
+      AI_LOGIN_LOG_LEVEL: INFO
+      AI_LOGIN_MODE: enterprise
+      AI_LOGIN_GOOGLE_CLIENT_ID: REPLACE-ME
+      AI_LOGIN_GOOGLE_CLIENT_SECRET: REPLACE-ME
+      AI_LOGIN_GOOGLE_SCOPES: gmail
