@@ -22,6 +22,7 @@ Read this first. Code is the source of truth; if a page disagrees with it, trust
 | Planned: several workers behind a load balancer | [load-balancing-design.md](load-balancing-design.md) |
 | Goal, milestones, open questions | [PLAN.md](../../PLAN.md) |
 | Tests done by hand, with a real Google client | [08-manual-tests.md](../Human/08-manual-tests.md) |
+| Create a Google OAuth client (Gmail) | [01-gmail.md](../Human/09-create-oauth/01-gmail.md) |
 | FastAPI patterns | `.claude/skills/fastapi-app/SKILL.md` |
 | How to maintain these docs | `.claude/skills/project-docs/SKILL.md` |
 | Pages for people | [docs/Human](../Human/01-overview.md) |

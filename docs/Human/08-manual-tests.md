@@ -138,6 +138,8 @@ curl -X POST http://localhost:8080/api/v1/google/refresh \
 
 ### B0. Prepare Google, once
 
+For Gmail, follow [Create a Gmail client](09-create-oauth/01-gmail.md) step by step. In short, for Calendar:
+
 In the [Google Cloud console](https://console.cloud.google.com/):
 
 1. Create or choose a project, and enable the **Google Calendar API**.
@@ -300,4 +302,4 @@ docker run --rm -p 8080:8080 ai-login
 - Close the terminals: they still show tokens.
 - If a secret was shared by mistake, reset it in the Google Cloud console.
 
-Previous: [Development](07-development.md) | Back to: [Overview](01-overview.md)
+Previous: [Development](07-development.md) | Next: [Create an OAuth client](09-create-oauth/00-overview.md)

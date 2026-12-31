@@ -25,5 +25,6 @@ receive that. AI-Login receives it instead and passes the credentials to the age
 | 6 | [Security](06-security.md) | what is protected, and what is still missing |
 | 7 | [Development](07-development.md) | how to change it |
 | 8 | [Manual tests](08-manual-tests.md) | how to check it by hand, with a real Google sign-in |
+| 9 | [Create an OAuth client](09-create-oauth/00-overview.md) | how to get a client ID and secret from Google |
 
 Next: [Getting started](02-getting-started.md)
